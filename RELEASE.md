@@ -23,6 +23,37 @@ ending with a `---` line and no `---` line inside a section
 
 ---
 
+## v0.22.3
+
+**Date:** 2026-11-30
+**Previous release:** v0.22.2
+
+Built on go-profinet v0.28.0 (was v0.27.0). No change to the commands,
+flags, exit codes or JSON output of profinetctl.
+
+What go-profinet v0.28.0 means for profinetctl:
+
+- **Connect does not set RejectDCPsetRequests**: go-profinet's
+  controller can now ask a device to refuse DCP Set requests while the
+  AR runs (`controller.DeviceConfig.RejectDCPSet`, ARProperties bit 27).
+  profinetctl does not set it, so `connect` and the other AR commands
+  send the same Connect as before, and a device under an AR of
+  profinetctl still accepts `name set`, `ip set` and `reset`.
+- **A device under another controller's AR may refuse a Set**: a
+  go-profinet device now honours the bit, as p-net already did. While a
+  controller that set it holds an AR with the device, `name set`,
+  `ip set` and `reset` are refused with the DCP block error "SET not
+  possible by local reasons" (exit 6, `dcp_block_error`), as for any
+  other device that refuses a Set; `signal` is still answered. A device
+  under a controller that does not set the bit behaves as before.
+- **New in the library, not exposed by profinetctl**: the CIM SNMP
+  records (CIMSNMPAdjust 0x8200, CIMSNMPReal 0x8201) and their codecs,
+  `dcp.SetGuard` and `snmp.Agent.SetCommunities`. `record read` and
+  `record write` reach those records by index on a device that serves
+  them, as any other record.
+
+---
+
 ## v0.22.2
 
 **Date:** 2026-11-30
