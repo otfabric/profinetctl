@@ -436,7 +436,7 @@ the first 4096 answers, marked truncated, and the exit code is 7.`,
 						continue
 					}
 					addr := &net.UDPAddr{IP: id.IP.Addr.AsSlice(), Port: rpc.Port}
-					nodes[i].rc = controller.NewRecordClient(cli, addr, pnio.ObjectUUID(max(id.Instance, 1), id.DeviceID, id.VendorID))
+					nodes[i].rc = a.policy.recordClient(a, cli, addr, pnio.ObjectUUID(max(id.Instance, 1), id.DeviceID, id.VendorID))
 					nwg.Add(1)
 					go func(n *topoNode) {
 						defer nwg.Done()

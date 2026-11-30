@@ -45,6 +45,10 @@ Read-only commands (`discover`, `identify`, `name get`, `ip get`, `record read`,
 
 A command that names a device with `--station` acts only on a device whose answer carries that station name. When more than 4096 devices answer the DCP Identify of that lookup, the station cannot be told apart: the command sends nothing more and exits 6 (`duplicate_station_name`). Above 4096 answers, `discover` and `topology` show the devices of the first 4096, marked truncated (exit code 7). `topology` reads only the devices whose IP address lies in a subnet of the interface (`--read-any-address` reads the others too), and its reads end after 2 × `--timeout`.
 
+### Restricting what profinetctl sends
+
+The `--allow-*` flags (README, "Allow-list") give profinetctl go-profinet's allow-list: the operation classes, record index ranges and DCP Set blocks it may send. A request outside it is refused before it is sent (exit code 12). It is a local restriction of the tool, for a script or an operator that should only read, or only name devices: it authenticates nobody, does not protect a device from anyone else on the network, and does not cover DCP Identify and Get, LLDP, Release or the cyclic data of an AR it allowed. Without the flags there is no allow-list.
+
 ### Privileges
 
 profinetctl needs raw Ethernet access (root, CAP_NET_RAW, `/dev/bpf*` or Npcap). Prefer granting the capability to the binary (`setcap cap_net_raw,cap_net_admin+ep`) over running it as root, and do not grant it on shared hosts.

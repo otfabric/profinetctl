@@ -70,3 +70,47 @@ func TestUnknownCommandIsAUsageError(t *testing.T) {
 		t.Fatalf("output does not name the unknown command:\n%s", output)
 	}
 }
+
+// The allow-list flags are checked before anything is opened: a malformed
+// one is invalid input (3), a combination they exclude a usage error (2),
+// both rendered as the JSON error with --format json (docs/exitcodes.md).
+func TestAllowListFlagErrors(t *testing.T) {
+	dir := t.TempDir()
+	for _, c := range []struct {
+		args []string
+		code int
+		want string
+	}{
+		{[]string{"--allow-operation", "release"}, 3, `"code": "invalid_input"`},
+		{[]string{"--allow-operation", "read", "--allow-read-index", "0xAFFF-0xAFF0"}, 3, `"code": "invalid_input"`},
+		{[]string{"--allow-operation", "dcp-set", "--allow-dcp-block", "Device/Nope"}, 3, `"code": "invalid_input"`},
+		{[]string{"--allow-read-index", "0xAFF0"}, 2, `"code": "invalid_flag_combination"`},
+		{[]string{"--allow-nothing", "--allow-operation", "read"}, 2, `"code": "invalid_flag_combination"`},
+		{[]string{"--allow-list-file", dir + "/none.json"}, 3, `"code": "input_file_open_failed"`},
+	} {
+		args := append([]string{"-i", "profinetctl-e2e-none", "signal", "-s", "dev-a", "-o", "json"}, c.args...)
+		output, code := run(t, args...)
+		if code != c.code || !strings.Contains(output, c.want) {
+			t.Fatalf("%v: exit %d, want %d with %s\n%s", c.args, code, c.code, c.want, output)
+		}
+	}
+	// A valid allow-list passes the check: the next step, opening the
+	// interface that does not exist, is what fails.
+	output, code := run(t, "-i", "profinetctl-e2e-none", "signal", "-s", "dev-a", "-o", "json", "--allow-nothing")
+	if code != 3 || !strings.Contains(output, `"code": "interface_open_failed"`) {
+		t.Fatalf("--allow-nothing: exit %d\n%s", code, output)
+	}
+}
+
+// --help lists the allow-list flags and the exit code of a refusal.
+func TestHelpNamesTheAllowList(t *testing.T) {
+	output, code := run(t, "--help")
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, output)
+	}
+	for _, f := range []string{"--allow-operation", "--allow-read-index", "--allow-write-index", "--allow-dcp-block", "--allow-list-file", "--allow-nothing", "exit code 12"} {
+		if !strings.Contains(output, f) {
+			t.Fatalf("--help does not name %s:\n%s", f, output)
+		}
+	}
+}

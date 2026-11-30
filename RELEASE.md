@@ -23,6 +23,54 @@ ending with a `---` line and no `---` line inside a section
 
 ---
 
+## v0.23.0
+
+**Date:** 2026-12-01
+**Previous release:** v0.22.3
+
+profinetctl exposes go-profinet's allow-list (engineering policy 1.7,
+SEC-R02): what profinetctl may send, checked before anything is sent.
+Still built on go-profinet v0.28.0. Without the new flags nothing
+changes: there is no allow-list, and the commands send what they sent
+before.
+
+### Added
+
+- **Allow-list flags** (global): `--allow-operation` (go-profinet's
+  operation classes `connect`, `read`, `read-implicit`, `write`,
+  `prm-begin`, `prm-end`, `other-control`, `dcp-set`; repeatable),
+  `--allow-read-index` and `--allow-write-index` (record index ranges
+  `FIRST-LAST`), `--allow-dcp-block` (DCP Set blocks such as
+  `Device/NameOfStation`), `--allow-list-file` (the same as a JSON file)
+  and `--allow-nothing`. They set `controller.Allowlist` on the
+  controller of the AR commands and on the record clients, and the
+  `dcp.SetAllowlist` go-profinet's controller derives from it on the DCP
+  requester of `name set`, `ip set`, `signal` and `reset`. DCP Identify
+  and Get, LLDP, Release and what belongs to an established AR are not
+  covered (go-profinet SECURITY.md, "What a controller may send"); the
+  README's "Allow-list" section lists what each command needs.
+- **An empty allow-list allows nothing**, as in go-profinet, and only
+  `--allow-nothing` gives one: an `--allow-list-file` without operations
+  is refused (exit 3), and so is an index range or a DCP block whose
+  operation the list does not allow (exit 2 with the flags, 3 in a file).
+
+### Exit codes and JSON output
+
+- **New exit code `12`** (kind and code `policy_denied`): the allow-list
+  refused a request; nothing of it was sent, and an AR command attempted
+  no AR. The JSON error object adds `"reason": "policy_denied"`,
+  `operation`, `record` (`api`, `slot`, `subslot`, `index`) or `block`,
+  and `target` (`station`, `mac`, `ip`). A command whose result has
+  several parts (`device info`, `status`, I&M1–4 of `im read`,
+  `topology`, `topology check`) reports a refused part as a part that
+  failed (exit 7). The other codes are unchanged (docs/exitcodes.md,
+  docs/json-output.md).
+- A malformed allow-list flag or file is invalid input (exit 3:
+  `invalid_input`, `input_file_open_failed`); a combination the flags
+  exclude is a usage error (exit 2: `invalid_flag_combination`).
+
+---
+
 ## v0.22.3
 
 **Date:** 2026-11-30

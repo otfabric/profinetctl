@@ -73,6 +73,27 @@ func TestRenderFatal(t *testing.T) {
 	}
 }
 
+func TestInfoOfAPolicyRefusal(t *testing.T) {
+	e := errs.New(errs.KindPolicyDenied, errs.CodePolicyDenied, "refused", nil)
+	if i := Info(e); i.Reason != "" || i.Record != nil || i.Target != nil {
+		t.Fatalf("without a policy: %+v", i)
+	}
+	e.Policy = &errs.Policy{Operation: "write", Record: &errs.PolicyRecord{API: 1, Slot: 2, Subslot: 3, Index: 4}}
+	if i := Info(e); i.Reason != "policy_denied" || i.Operation != "write" || *i.Record != (PolicyRecord{API: 1, Slot: 2, Subslot: 3, Index: 4}) || i.Target != nil {
+		t.Fatalf("record: %+v", i)
+	}
+	e.Policy = &errs.Policy{Operation: "dcp-set", Block: "IP/Parameter", Target: errs.PolicyTarget{MAC: "02:00:00:00:00:01"}}
+	var out, errb bytes.Buffer
+	inv := &Invocation{}
+	inv.SetOutputFormat(format.FormatJSON)
+	if code := RenderFatal(inv, e, &out, &errb, false); code != errs.ExitPolicyDenied ||
+		!strings.Contains(out.String(), `"block": "IP/Parameter"`) || !strings.Contains(out.String(), `"target": {
+      "mac": "02:00:00:00:00:01"
+    }`) || strings.Contains(out.String(), `"record"`) {
+		t.Fatalf("json: %d\n%s", code, out.String())
+	}
+}
+
 func TestFormatArg(t *testing.T) {
 	for _, c := range []struct {
 		args  []string
