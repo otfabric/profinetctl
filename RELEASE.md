@@ -23,6 +23,38 @@ ending with a `---` line and no `---` line inside a section
 
 ---
 
+## v0.22.2
+
+**Date:** 2026-11-30
+**Previous release:** v0.22.1
+
+Built on go-profinet v0.27.0 (was v0.26.0). No change to the commands,
+flags, exit codes or JSON output of profinetctl.
+
+What go-profinet v0.27.0 means for profinetctl:
+
+- **`--debug` output**: the go-profinet entries that belong to a request
+  are now a constant message with fields. Of those profinetctl can
+  print, `discover` and `identify` log a dropped Identify response as
+  `msg="dcp: identify response dropped" source=… error=…`, and the AR
+  commands log a re-parameterization (`--reparam`) as
+  `msg="controller: re-parameterized" station=… parameters=…`; before,
+  each was one formatted sentence. A script that parses `--debug`
+  stderr must match the new messages. stdout and the exit codes are
+  unchanged.
+- **New in the library, not exposed by profinetctl**: an opt-in
+  allow-list of what a controller or a record client sends
+  (`controller.Config.Allowed`, `controller.RecordClientOptions.Allowed`:
+  operation classes, record index ranges for reads and writes, DCP Set
+  blocks) and its DCP counterpart (`dcp.ClientOptions.Allowed`).
+  profinetctl sends only what its command line asks for and sets no
+  allow-list, so nothing it sends is refused.
+- `rpc.Server` answers a handler that panics with a FAULT instead of
+  ending the process; profinetctl runs no RPC server, so this does not
+  affect it.
+
+---
+
 ## v0.22.1
 
 **Date:** 2026-11-30
