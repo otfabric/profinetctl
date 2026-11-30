@@ -184,6 +184,8 @@ ex identify -s nobody --wait 500ms -o json
 ex reset -s otf-b
 ex reset -s otf-b --confirm otf-a
 ex reset -s otf-b --mode communication --confirm otf-b
+ex record read -s otf-a --index 0xAFF0 --allow-operation read-implicit --allow-read-index 0xF000-0xF0FF
+ex signal -s otf-a --allow-nothing -o json
 ex version
 
 mv "$OUT.tmp" "$OUT"

@@ -153,6 +153,60 @@ Every command has `--help`. A device is selected by `--station NAME` (resolved w
 | `--timeout` | `PROFINETCTL_TIMEOUT` | `5s` | time limit of one request |
 | `--pcap FILE` | | | record every frame sent and received (open it with Wireshark) |
 | `--debug` | | | go-profinet's diagnostics on stderr, and the causes of an error |
+| `--allow-operation OP`, `--allow-read-index`, `--allow-write-index`, `--allow-dcp-block`, `--allow-list-file FILE`, `--allow-nothing` | | | restrict what profinetctl may send: see [Allow-list](#allow-list) |
+
+### Allow-list
+
+The `--allow-*` flags restrict what profinetctl may send, with go-profinet's own allow-list (`controller.Allowlist`, and for the DCP Sets `dcp.SetAllowlist`; go-profinet's [SECURITY.md](https://github.com/otfabric/go-profinet/blob/main/SECURITY.md), "What a controller may send"). It is a local measure, checked before anything is sent: it authenticates nobody and decides nothing about the device; it keeps a script or an operator from sending what they should not. Without any of these flags there is no allow-list, and profinetctl sends what it sent before.
+
+| Flag | Meaning |
+|------|---------|
+| `--allow-operation OP` | the classes of operation allowed (repeatable, or comma-separated), as go-profinet names them: `connect` (the Connect of an AR: an IOCAR or a device access AR), `read` (a record in an AR), `read-implicit` (a record without an AR), `write` (each record write), `prm-begin`, `prm-end` (the end of a parameterization), `other-control` (any other Control but Release), `dcp-set` (a DCP Set) |
+| `--allow-read-index I` | restricts `read` and `read-implicit` to this record index or range `FIRST-LAST` (decimal or `0x` hex, repeatable); without it, every index of an allowed read |
+| `--allow-write-index I` | restricts `write` likewise |
+| `--allow-dcp-block BLOCK` | restricts `dcp-set` to this block (repeatable): go-profinet's name of it, case-insensitive (`Device/NameOfStation`, `IP/Parameter`, `IP/FullSuite`, `Control/Signal`, `Control/ResetToFactory`, `DHCP/61`, ...), or `OPTION/SUBOPTION` in numbers (`2/2`); without it, every block of an allowed Set |
+| `--allow-list-file FILE` | the allow-list as a JSON file with the same fields, instead of the flags above: `{"operations": ["read-implicit", "dcp-set"], "read_indexes": [{"first": "0xAFF0", "last": "0xAFFF"}], "write_indexes": [{"first": 16}], "dcp_blocks": ["Device/NameOfStation"]}`; an index is a number or a string as the flags take it, `last` defaults to `first`, an unknown field is an error |
+| `--allow-nothing` | an allow-list that allows nothing: every request it covers is refused |
+
+- **An empty allow-list allows nothing** (go-profinet's rule). Only `--allow-nothing` makes one, and it takes no other allow-list flag. A file that names no operation is refused (exit 3), and so is an index range or a DCP block whose operation the list does not allow (`--allow-read-index` without `read` or `read-implicit`: exit 2, in a file exit 3): a mistake cannot turn into a list that allows nothing, or into an empty list that allows everything.
+- **A refusal** exits `12` with kind and code `policy_denied`; nothing was sent. With `--format json` the error object names the `operation`, the `record` (`api`, `slot`, `subslot`, `index`) of a read or a write or the DCP `block`, and the `target` (`station`, `mac`, `ip`) ([docs/exitcodes.md](docs/exitcodes.md), [docs/json-output.md](docs/json-output.md)). A command whose result has several parts (`device info`, `status`, I&M1–4 of `im read`, `topology`, `topology check`) reports a refused part as a part that failed (exit 7). A refused re-parameterization (`connect --reparam`) is reported in its `reparameterized` event, and the AR runs on.
+- **Not covered**, so always sent: DCP Identify and Get (`discover`, `identify`, `name get`, `ip get`, finding a device by `--station`), LLDP, the transaction brackets of a DCP Set (Control/Start and Control/Stop), Release (`disconnect`, the end of an AR), and what belongs to an AR once its Connect was allowed: the answer to ApplicationReady, alarm acknowledgements and the cyclic frames.
+- **The AR commands** (`connect`, `ar`, `iocr`, `io`, `alarms`, and `record write` and `im write` with `--gsdml` or `--model`) are checked before anything is sent: their Connect, the write of each parameter record, PrmEnd and, with `--assign-ip`, the DCP Set of `IP/Parameter`. One of them refused, and no AR is attempted.
+
+What the commands send:
+
+| Command | Needs |
+|---------|-------|
+| `name set` | `dcp-set` of `Device/NameOfStation` |
+| `ip set` | `dcp-set` of `IP/Parameter` |
+| `signal` | `dcp-set` of `Control/Signal` |
+| `reset` | `dcp-set` of `Control/ResetToFactory` |
+| `record read`, `im read`, `diagnostics`, `device info`, `status`, `mrp status`, `topology`, `topology check` | `read-implicit` of their records |
+| `record write`, `im write` | `connect` and `write` (a device access AR); with `--gsdml` or `--model` also `prm-end` |
+| `connect`, `ar`, `iocr`, `io`, `alarms` | `connect`, `write` (the parameter records), `prm-end`; `--assign-ip`: `dcp-set` of `IP/Parameter`; `--reparam`: `prm-begin` as well |
+
+```console
+$ sudo profinetctl -i eth0 record read -s io-rack-1 --index 0xAFF0 --allow-operation read-implicit --allow-read-index 0xF000-0xF0FF
+error: read 0/0/0x0001 index 0xAFF0: controller: read-implicit 0/0/0x0001 index 0xAFF0: profinet: not allowed by the local allow-list; nothing was sent
+$ echo $?
+12
+$ sudo profinetctl -i eth0 signal -s io-rack-1 --allow-nothing -o json
+{
+  "error": {
+    "kind": "policy_denied",
+    "code": "policy_denied",
+    "message": "DCP Signal: dcp: set Control/Signal: profinet: not allowed by the local allow-list; nothing was sent",
+    "reason": "policy_denied",
+    "operation": "dcp-set",
+    "block": "Control/Signal",
+    "target": {
+      "station": "io-rack-1",
+      "mac": "00:0e:cf:12:34:56",
+      "ip": "192.168.0.10"
+    }
+  }
+}
+```
 
 ## Connecting as IO-Controller
 
@@ -198,6 +252,7 @@ $ sudo profinetctl -i eth0 connect -s io-rack-1 --gsdml device.xml --plug 3=0x30
 | 9 | permission: the host denies raw Ethernet access |
 | 10 | output or internal error |
 | 11 | not found: no device answers to the station name |
+| 12 | policy denied: the allow-list (`--allow-*`) refused a request; nothing was sent |
 | 130 | interrupted (Ctrl-C) before a result |
 
 Details in [docs/exitcodes.md](docs/exitcodes.md).

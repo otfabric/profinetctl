@@ -580,7 +580,7 @@ func (a *app) establish(ctx context.Context, o *arOptions, p *parsedAR) (*arSess
 	ctrl, err := controller.New(controller.Config{
 		Mux: s.link.Mux, ListenPacket: s.link.ListenPacket, RPCPort: o.rpcPort, StationName: o.controllerName,
 		VendorID: toolVendorID, DeviceID: toolDeviceID, Instance: 1,
-		DCP: dcp.ClientOptions{Timeout: a.timeout / 4, Retries: 3}, Logger: a.logger(),
+		DCP: dcp.ClientOptions{Timeout: a.timeout / 4, Retries: 3}, Logger: a.logger(), Allowed: a.policy.list,
 	})
 	if err != nil {
 		s.link.Close()

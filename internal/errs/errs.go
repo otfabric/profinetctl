@@ -30,10 +30,13 @@ const (
 	// KindUnsupported is an operation the device does not support.
 	KindUnsupported Kind = "unsupported"
 	// KindPermission is a host that denies raw Ethernet access.
-	KindPermission  Kind = "permission"
-	KindInterrupted Kind = "interrupted"
-	KindOutput      Kind = "output"
-	KindInternal    Kind = "internal"
+	KindPermission Kind = "permission"
+	// KindPolicyDenied is a request the allow-list of the invocation
+	// (--allow-*, --allow-list-file) refused before anything was sent.
+	KindPolicyDenied Kind = "policy_denied"
+	KindInterrupted  Kind = "interrupted"
+	KindOutput       Kind = "output"
+	KindInternal     Kind = "internal"
 )
 
 // Process exit codes (single mapping from Kind for fatals).
@@ -49,6 +52,7 @@ const (
 	ExitPermission   = 9
 	ExitInternal     = 10
 	ExitNotFound     = 11
+	ExitPolicyDenied = 12
 	ExitInterrupted  = 130
 )
 
@@ -71,6 +75,8 @@ func ExitCodeForKind(k Kind) int {
 		return ExitUnsupported
 	case KindPermission:
 		return ExitPermission
+	case KindPolicyDenied:
+		return ExitPolicyDenied
 	case KindInterrupted:
 		return ExitInterrupted
 	case KindOutput, KindInternal:
@@ -116,6 +122,10 @@ const (
 
 	CodeContextCanceled = "context_canceled"
 
+	// CodePolicyDenied is a request the allow-list refused: nothing was
+	// sent.
+	CodePolicyDenied = "policy_denied"
+
 	CodeJSONEncodeFailed       = "json_encode_failed"
 	CodeTableRenderFailed      = "table_render_failed"
 	CodeOutputWriteFailed      = "output_write_failed"
@@ -131,6 +141,40 @@ type Error struct {
 	Code    string
 	Message string
 	Cause   error
+	// Policy describes the request an allow-list refused (KindPolicyDenied);
+	// nil otherwise.
+	Policy *Policy
+}
+
+// Policy is the request an allow-list refused: the operation class, what
+// it addressed and the device it was for.
+type Policy struct {
+	// Operation is the class of the request, as go-profinet names it
+	// (connect, read, read-implicit, write, prm-begin, prm-end,
+	// other-control, dcp-set).
+	Operation string
+	// Record is the record of a read or a write; nil otherwise.
+	Record *PolicyRecord
+	// Block is the DCP block of a DCP Set ("Device/NameOfStation").
+	Block string
+	// Target is the device the request was for.
+	Target PolicyTarget
+}
+
+// PolicyRecord is the record of a refused read or write.
+type PolicyRecord struct {
+	API     uint32
+	Slot    uint16
+	Subslot uint16
+	Index   uint16
+}
+
+// PolicyTarget is the device of a refused request; a field not known is
+// empty.
+type PolicyTarget struct {
+	Station string
+	MAC     string
+	IP      string
 }
 
 func (e *Error) Error() string {

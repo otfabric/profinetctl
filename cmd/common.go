@@ -44,6 +44,10 @@ func classify(what string, err error) error {
 	var se *pnio.StatusError
 	var de *dcp.SetError
 	switch {
+	case errors.Is(err, profinet.ErrNotAllowed):
+		// Before ErrInvalidConfig: a device whose startup the allow-list
+		// refuses is not added, with an error that matches both.
+		return policyDenied(msg, err)
 	case errors.As(err, &se):
 		return errs.New(errs.KindRefused, errs.CodePNIOError, msg, err)
 	case errors.As(err, &de):
@@ -129,7 +133,7 @@ func (a *app) open() (*session, error) {
 	if err != nil {
 		return nil, err
 	}
-	c, err := dcp.NewClient(l.Mux, dcp.ClientOptions{Timeout: a.timeout / 4, Retries: 3, Logger: a.logger()})
+	c, err := dcp.NewClient(l.Mux, dcp.ClientOptions{Timeout: a.timeout / 4, Retries: 3, Logger: a.logger(), Allowed: a.policy.dcpList()})
 	if err != nil {
 		l.Close()
 		return nil, classify("dcp", err)
@@ -214,6 +218,7 @@ func (s *session) resolve(ctx context.Context, t *target) (dcp.Identity, error) 
 		if err != nil {
 			return id, classify("DCP Get of "+t.describe(), err)
 		}
+		s.a.policy.resolve(id)
 		return id, nil
 	}
 	cctx, cancel := context.WithTimeout(ctx, t.wait+s.a.timeout)
@@ -239,6 +244,7 @@ func (s *session) resolve(ctx context.Context, t *target) (dcp.Identity, error) 
 		}
 		return dcp.Identity{}, errs.New(errs.KindNotFound, errs.CodeDeviceNotFound, msg, nil)
 	case 1:
+		s.a.policy.resolve(ids[0])
 		return ids[0], nil
 	default:
 		var macs []string
@@ -296,7 +302,7 @@ func (a *app) openRPC(ctx context.Context, t *target) (*rpcSession, error) {
 	}
 	cli := rpc.NewClient(conn, true, rpc.ClientOptions{Timeout: a.timeout, Logger: a.logger()})
 	addr := &net.UDPAddr{IP: ip.AsSlice(), Port: rpc.Port}
-	rc := controller.NewRecordClient(cli, addr, pnio.ObjectUUID(max(id.Instance, 1), id.DeviceID, id.VendorID))
+	rc := a.policy.recordClient(a, cli, addr, pnio.ObjectUUID(max(id.Instance, 1), id.DeviceID, id.VendorID))
 	return &rpcSession{session: s, id: id, cli: cli, rc: rc}, nil
 }
 

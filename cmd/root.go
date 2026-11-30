@@ -46,6 +46,9 @@ type app struct {
 	debug    bool
 	pcapFile string
 	stderr   io.Writer
+	// allow are the allow-list flags, policy the allow-list they give.
+	allow  allowFlags
+	policy policy
 }
 
 // NewRootCmd builds the command tree on a backend. Every call returns a fresh tree.
@@ -63,7 +66,9 @@ application relationship (AR) as IO-Controller to monitor cyclic IO data and ala
 
 Commands that change a device (name set, ip set, reset, record write, connect with
 outputs) only do what the command line says. reset requires --confirm with the
-target's station name or MAC address.
+target's station name or MAC address. The --allow-* flags restrict what profinetctl
+may send with go-profinet's allow-list (operation classes, record index ranges, DCP
+Set blocks); a request outside it is refused before it is sent (exit code 12).
 
 Results go to stdout as text, a table or JSON (--format); diagnostics go to stderr.
 Raw Ethernet access needs privileges: root or CAP_NET_RAW on Linux, access to
@@ -78,6 +83,11 @@ Raw Ethernet access needs privileges: root or CAP_NET_RAW on Linux, access to
 			if a.timeout <= 0 {
 				return errs.InvalidInput(errs.CodeInvalidInput, "--timeout must be positive", nil)
 			}
+			l, err := a.allow.build()
+			if err != nil {
+				return err
+			}
+			a.policy.setList(l)
 			return checkDurations(c)
 		},
 	}
@@ -87,6 +97,7 @@ Raw Ethernet access needs privileges: root or CAP_NET_RAW on Linux, access to
 	pf.DurationVar(&a.timeout, "timeout", envDuration(EnvTimeout, 5*time.Second), "Time limit of one request to a device (env "+EnvTimeout+")")
 	pf.BoolVar(&a.debug, "debug", false, "Log go-profinet's diagnostics to stderr and show the causes of an error")
 	pf.StringVar(&a.pcapFile, "pcap", "", "Record every frame sent and received to this pcap file")
+	addAllowFlags(pf, &a.allow)
 	_ = clihelp.RegisterEnumFlagCompletionWithDescriptions(root, "format", format.ValueDescriptions())
 	_ = root.RegisterFlagCompletionFunc("interface", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 		ifs, _ := b.Interfaces()
@@ -126,6 +137,7 @@ Raw Ethernet access needs privileges: root or CAP_NET_RAW on Linux, access to
 		newVersionCmd(a),
 	)
 	registerCompletions(root)
+	a.policy.wrapPolicy(root)
 	return root
 }
 

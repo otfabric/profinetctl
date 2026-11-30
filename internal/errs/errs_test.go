@@ -66,6 +66,7 @@ func TestExitCodes(t *testing.T) {
 		KindNotFound:     11,
 		KindUnsupported:  8,
 		KindPermission:   9,
+		KindPolicyDenied: 12,
 		KindInterrupted:  130,
 		KindOutput:       10,
 		KindInternal:     10,

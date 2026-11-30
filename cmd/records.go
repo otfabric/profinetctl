@@ -591,7 +591,9 @@ func newIMCmd(a *app) *cobra.Command {
 						// code: a timeout is 5, a malformed answer a
 						// protocol error. readIM classifies every failure
 						// of I&M0 (classify returns an *errs.Error).
-						return nil, errs.New(first.err.Kind, first.err.Code, "I&M0: "+first.Error, first.err)
+						e := errs.New(first.err.Kind, first.err.Code, "I&M0: "+first.Error, first.err)
+						e.Policy = first.err.Policy
+						return nil, e
 					}
 					for i := 1; i <= 4; i++ {
 						for _, sup := range first.IM0.Supported {

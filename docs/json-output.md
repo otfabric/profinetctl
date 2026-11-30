@@ -12,7 +12,7 @@ These conventions are a **stable contract** for scripting. Field names are snake
 | Repeated rows | `devices`, `interfaces`, `entries`, `modules`, `submodules`, `neighbors`, `ports`, `links`, `inputs`, `outputs`: **arrays**, empty rather than null. Optional lists (`duplicate_names`, `options`, `module_diff`, `differences`, `blocks`, the `records` of a GSDML submodule) and optional values are **omitted** when empty |
 | Times in streams | `time`: local time of day with milliseconds (`"14:03:12.120"`) |
 | A failure inside a result | `error` (a string) on the entry that failed; `errors` (strings) on results with several parts; `failed` of `im write`: the record and its error (`kind`, `code`, `message`) |
-| Fatal error | one object `{"error": {"kind", "code", "message"}}` on stdout, nothing else; see [exitcodes.md](exitcodes.md) |
+| Fatal error | one object `{"error": {"kind", "code", "message"}}` on stdout, nothing else; see [exitcodes.md](exitcodes.md). A request the allow-list refused (kind and code `policy_denied`, exit 12) adds `"reason": "policy_denied"`, `operation` (`connect`, `read`, `read-implicit`, `write`, `prm-begin`, `prm-end`, `other-control`, `dcp-set`), `record` (`{"api", "slot", "subslot", "index"}`, for a read or a write), `block` (the DCP block of a Set, `"Device/NameOfStation"`) and `target` (`{"station", "mac", "ip"}`, those known); each is omitted when it does not apply |
 
 ## Results
 

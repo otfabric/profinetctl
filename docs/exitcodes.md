@@ -5,8 +5,8 @@
 | Code | Meaning |
 |------|---------|
 | 0 | Success |
-| 2 | Usage (`usage`): unknown command or flag, a missing required flag, `--param-value` or `--param-defaults` without `--gsdml`, a `--param` of a record the parameter plan writes, no device selected (`--station` or `--mac`), both selections, a missing `--confirm` for `reset` or one that names another device, `diagnostics --api` without `--slot` or `--subslot` |
-| 3 | Invalid input (`invalid_input`): a flag value, environment variable, GSDML file or model that does not make sense, a `--param-value` the file does not allow (no such record or field, a field that is not Changeable, a value outside its AllowedValues or ValueItem, a field given twice) or a parameter plan an AR command cannot write, or a GSDML file with content go-profinet does not support (`unsupported_gsdml`) (a negative duration, a zero cycle factor, a send clock × reduction ratio above 65535, an address that is no host address, an input file above 16 MiB), an interface that does not exist. Nothing was sent |
+| 2 | Usage (`usage`): unknown command or flag, a missing required flag, an allow-list flag combined with one it excludes (`--allow-nothing` with another, `--allow-list-file` with the list flags) or an index range or DCP block whose operation the allow-list does not allow (`invalid_flag_combination`), `--param-value` or `--param-defaults` without `--gsdml`, a `--param` of a record the parameter plan writes, no device selected (`--station` or `--mac`), both selections, a missing `--confirm` for `reset` or one that names another device, `diagnostics --api` without `--slot` or `--subslot` |
+| 3 | Invalid input (`invalid_input`): a flag value, environment variable, GSDML file or model that does not make sense, a `--param-value` the file does not allow (no such record or field, a field that is not Changeable, a value outside its AllowedValues or ValueItem, a field given twice) or a parameter plan an AR command cannot write, or a GSDML file with content go-profinet does not support (`unsupported_gsdml`) (a negative duration, a zero cycle factor, a send clock × reduction ratio above 65535, an address that is no host address, an input file above 16 MiB), an interface that does not exist, an allow-list flag value go-profinet does not have (an unknown operation, a record index above 0xFFFF or a range whose first index is after its last, an unknown DCP block), an `--allow-list-file` that cannot be read (`input_file_open_failed`), is not one JSON object of the allow-list's fields, or names no operation. Nothing was sent |
 | 4 | Transport (`transport`): the interface cannot be opened, a socket cannot be bound or fails |
 | 5 | Timeout (`timeout`): the device did not answer a DCP request or an RPC call in time (`--timeout`), or an AR did not reach Running within `--connect-timeout` |
 | 6 | Refused or protocol error (`refused`, `protocol`): the device answered with a PNIO error status, refused a DCP Set with a block error, rejected the Connect, or answered with a malformed frame; more than one device answers to the station name, or more than 4096 devices answer the DCP Identify of a lookup by station name, so that the station cannot be told apart (`duplicate_station_name`; nothing is sent); a device has no IP address for RPC |
@@ -15,6 +15,7 @@
 | 9 | Permission (`permission`): the host denies raw Ethernet access: code `permission_denied` |
 | 10 | Output or internal (`output`, `internal`): the result could not be written, or something unexpected happened |
 | 11 | Not found (`not_found`, protocol-specific): no device answers to the station name (DCP Identify), no module with that ident number in the GSDML |
+| 12 | Policy denied (`policy_denied`, protocol-specific): the allow-list of the invocation (`--allow-operation`, `--allow-read-index`, `--allow-write-index`, `--allow-dcp-block`, `--allow-list-file`, `--allow-nothing`) refused a request: go-profinet's `profinet.ErrNotAllowed` (`*controller.NotAllowedError`, `*dcp.NotAllowedError`). Nothing of that request was sent; for an AR command, no AR was attempted |
 | 130 | Interrupted (`interrupted`): Ctrl-C or SIGTERM before a one-shot command had its result |
 
 **Kind vs code:** `kind` drives the exit code; `code` in the JSON error object is stable for machines. Do not parse the human `message`.
@@ -30,6 +31,7 @@
 | `unsupported` | `unsupported` |
 | `permission` | `permission_denied` |
 | `not_found` | `device_not_found`, `invalid_input` (`gsdml submodules --module` with an unknown ident number) |
+| `policy_denied` | `policy_denied` |
 | `interrupted` | `context_canceled` |
 | `output` | `table_render_failed`, `output_write_failed`, `output_file_write_failed` |
 | `internal` | `internal_unexpected` |
@@ -44,8 +46,10 @@ Configurations (`--plug`, `--plug-submodule`, `gsdml config`): a `--plug` or `--
 
 **Commands that change a device:** `name set`, `ip set`, `signal`, `reset`, `record write`, `im write`, `disconnect` and the commands that establish an AR validate their flags before sending; a rejected invocation exits `2` or `3` and has sent nothing. A refusal by the device exits `6`, a missing answer `5`; after a timeout a Set may or may not have been applied. When `im write` exits `7`, `failed` names the record that failed with the `kind` and `code` of its error, as a fatal error would have them (the table above maps the kind to its exit code); after `timeout` that record may or may not have been written.
 
+**Allow-list:** without an `--allow-*` flag there is none, and nothing is refused. A refusal is fatal (`12`) for a command with one result; the JSON error object adds `reason` (`"policy_denied"`), `operation` (go-profinet's name: `connect`, `read`, `read-implicit`, `write`, `prm-begin`, `prm-end`, `other-control`, `dcp-set`), `record` (`api`, `slot`, `subslot`, `index`) of a read or a write, `block` of a DCP Set (`"Device/NameOfStation"`), and `target` (`station`, `mac`, `ip`, those known) ([json-output.md](json-output.md)). A command whose result has several parts (`device info`, `status`, I&M1–4 of `im read`, `topology`, `topology check`) reports a refused part as a part that failed, with exit code `7`; a refused `connect --reparam` is reported in its `reparameterized` event and does not change the exit code. An allow-list that allows nothing is `--allow-nothing`, never an empty file or a missing operation: those are refused before anything is sent (README, "Allow-list").
+
 **`--debug`:** logs go-profinet's diagnostics and, after a fatal error, the chain of causes (`cause: …` lines) on stderr. It does not change stdout or the exit code.
 
-**Organisation table:** these codes follow the OT Fabric CLI exit-code table; `11` is specific to profinetctl. profinetctl does not use `1`: it keeps its organisation meaning.
+**Organisation table:** these codes follow the OT Fabric CLI exit-code table; `11` and `12` are specific to profinetctl. profinetctl does not use `1`: it keeps its organisation meaning.
 
 **Format variable:** `PROFINETCTL_FORMAT` is the name to use; `PROFINETCTL_OUTPUT_FORMAT` stays accepted. When both are set, `PROFINETCTL_FORMAT` wins.

@@ -352,7 +352,7 @@ that could not be read). --expect reads a JSON list of {"a":{"station","port"},
 				ctrl, err := controller.New(controller.Config{
 					Mux: s.link.Mux, ListenPacket: s.link.ListenPacket, StationName: "profinetctl",
 					VendorID: toolVendorID, DeviceID: toolDeviceID, Instance: 1,
-					DCP: dcp.ClientOptions{Timeout: a.timeout / 4, Retries: 3}, Logger: a.logger(),
+					DCP: dcp.ClientOptions{Timeout: a.timeout / 4, Retries: 3}, Logger: a.logger(), Allowed: a.policy.list,
 				})
 				if err != nil {
 					return nil, classify("controller", err)

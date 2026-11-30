@@ -86,6 +86,29 @@ type ErrorInfo struct {
 	Kind    string `json:"kind"`
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	// Reason, Operation, Record, Block and Target are those of a request
+	// the allow-list refused (kind policy_denied); omitted otherwise.
+	Reason    string        `json:"reason,omitempty"`
+	Operation string        `json:"operation,omitempty"`
+	Record    *PolicyRecord `json:"record,omitempty"`
+	Block     string        `json:"block,omitempty"`
+	Target    *PolicyTarget `json:"target,omitempty"`
+}
+
+// PolicyRecord is the record of a refused read or write.
+type PolicyRecord struct {
+	API     uint32 `json:"api"`
+	Slot    uint16 `json:"slot"`
+	Subslot uint16 `json:"subslot"`
+	Index   uint16 `json:"index"`
+}
+
+// PolicyTarget is the device of a refused request; unknown fields are
+// omitted.
+type PolicyTarget struct {
+	Station string `json:"station,omitempty"`
+	MAC     string `json:"mac,omitempty"`
+	IP      string `json:"ip,omitempty"`
 }
 
 // ErrorEnvelope is the top-level JSON document of a fatal error.
@@ -100,7 +123,17 @@ func Info(err error) ErrorInfo {
 		if msg == "" {
 			msg = err.Error()
 		}
-		return ErrorInfo{Kind: string(e.Kind), Code: e.Code, Message: msg}
+		info := ErrorInfo{Kind: string(e.Kind), Code: e.Code, Message: msg}
+		if p := e.Policy; p != nil {
+			info.Reason, info.Operation, info.Block = errs.CodePolicyDenied, p.Operation, p.Block
+			if r := p.Record; r != nil {
+				info.Record = &PolicyRecord{API: r.API, Slot: r.Slot, Subslot: r.Subslot, Index: r.Index}
+			}
+			if t := p.Target; t != (errs.PolicyTarget{}) {
+				info.Target = &PolicyTarget{Station: t.Station, MAC: t.MAC, IP: t.IP}
+			}
+		}
+		return info
 	}
 	return ErrorInfo{Kind: string(errs.KindInternal), Code: errs.CodeInternalUnexpected, Message: err.Error()}
 }
