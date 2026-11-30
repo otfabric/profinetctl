@@ -1,6 +1,6 @@
 # Releasing profinetctl
 
-Releases are cut by the **Release** workflow (`.github/workflows/release.yml`, the shared `otfabric/.github` `go-binary-release.yml@v3.8.0`): run it from the Actions tab with the version bump (`patch`, `minor`, `major`). It tags the version, builds the binaries for Linux (x86-64, ARM64, ARMv7), macOS (x86-64, ARM64) and Windows (x86-64, ARM64) with the version, tag, commit and build date in `profinetctl version`, and publishes them with SHA-256 checksums.
+Releases are cut by the **Release** workflow (`.github/workflows/release.yml`, the shared `otfabric/.github` `go-binary-release.yml@v3.9.0`): run it from the Actions tab with the version bump (`patch`, `minor`, `major`). It tags the version, builds the binaries for Linux (x86-64, ARM64, ARMv7), macOS (x86-64, ARM64) and Windows (x86-64, ARM64) with the version, tag, commit and build date in `profinetctl version`, and publishes them with SHA-256 checksums.
 
 ## go-profinet
 
@@ -20,6 +20,49 @@ ending with a `---` line and no `---` line inside a section
 - `make check` passes locally (it includes `make release-notes-check`); CI is green.
 - [docs/exitcodes.md](docs/exitcodes.md) and [docs/json-output.md](docs/json-output.md) describe any change of exit codes or JSON fields; a breaking change is called out in the release notes.
 - `SECURITY.md` lists the supported versions.
+
+---
+
+## v0.22.1
+
+**Date:** 2026-11-30
+**Previous release:** v0.22.0
+
+Built on go-profinet v0.26.0 (was v0.24.0). No change to the commands,
+flags, exit codes or JSON output of profinetctl.
+
+What the go-profinet releases in between mean for profinetctl:
+
+- **Callbacks of the controller are guarded** (v0.26.0): the controller
+  runs its `OnState` and `OnAlarm` callbacks, which profinetctl uses to
+  print the events of `connect` and the other AR commands, on a
+  goroutine of their own. A callback that panics is logged at Warn and
+  the AR goes on; before, it ended the process.
+- **Alarm sequence numbers** (v0.25.0, `alarm.Endpoint`): a DATA PDU
+  whose first transmission failed or whose send was cancelled no longer
+  uses up its sequence number, a pending PDU keeps its own copy of the
+  payload, and after a DATA PDU timed out the endpoint sends no further
+  DATA PDU (the AR is to be aborted).
+- **RPC fragments in mixed byte order are refused** (v0.25.0): a
+  fragmented call or answer whose fragments differ in DRep byte order is
+  malformed; before, the body was read in the last fragment's order.
+- **Decoded LLDP**: the PROFINET MRP port status TLV is now decoded by
+  go-profinet (v0.25.0); `lldp` shows the same fields as before.
+- Against go-profinet IO-Devices (v0.25.0): their LLDP TTL is 21 s (was
+  20 s), which `lldp` shows; written MRP timers of the 200 and 500 ms
+  profiles are applied and other timers refused; a controller that
+  reconnects with a new IOCAR writes its port checks again; a repeated
+  identical diagnosis no longer raises a second alarm, and the
+  AlarmSpecifier of a maintenance diagnosis no longer advertises a fault.
+- Policy 1.7 (v0.26.0) added device-side decision points
+  (`device.Config.Authorize`, `dcp.Policy.Authorize`) and typed events;
+  a go-profinet IO-Device that uses them may refuse a Connect, a record
+  Read or Write or a DCP Set that profinetctl sends, with the status the
+  application chose (for example "access denied"), which profinetctl
+  reports as for any other device refusal.
+
+The Release workflow uses the shared `go-binary-release.yml@v3.9.0`,
+which refuses draft release notes.
 
 ---
 
@@ -733,7 +776,7 @@ go on or succeed wrongly, as listed below.
   Hello; the `--station` and `topology` rules above. README.md:
   `topology check` binds UDP 34964; a missing privilege exits 9, as
   docs/exitcodes.md says (it said 4). RELEASE.md: the release workflow is
-  `go-binary-release.yml@v3.8.0`.
+  `go-binary-release.yml@v3.9.0`.
 
 ### CI
 
