@@ -23,6 +23,33 @@ ending with a `---` line and no `---` line inside a section
 
 ---
 
+## v0.23.1
+
+**Date:** 2026-12-01
+**Previous release:** v0.23.0
+
+Built on go-profinet v0.28.1 (was v0.28.0). No change to the commands,
+flags, exit codes or JSON output of profinetctl.
+
+What go-profinet v0.28.1 means for profinetctl:
+
+- **Fixed in go-profinet's DCP responder, which profinetctl does not
+  run**: a device built on go-profinet v0.28.0 that refused a DCP
+  Control/Start while RejectDCPsetRequests was in force still opened a
+  Set transaction for the requester for 3 s, and a refused Control/Stop
+  closed the requester's transaction. Against such a device under an AR
+  that set the bit, a refused `name set`, `ip set` or `reset` of
+  profinetctl (exit 6, `dcp_block_error`) could make the device answer
+  another tool's `signal` and, for up to 3 s after the AR ended, its
+  Sets with "resource error". A device on v0.28.1 opens or closes a
+  transaction only for a bracket it answered without error. profinetctl
+  sends the same requests as before.
+- go-profinet v0.28.1 states that v0.28.0 implements two Security Class
+  1 capabilities (RejectDCPsetRequests and the CIM SNMP records), not
+  Security Class 1.
+
+---
+
 ## v0.23.0
 
 **Date:** 2026-12-01
