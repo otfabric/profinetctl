@@ -151,7 +151,7 @@ Every command has `--help`. A device is selected by `--station NAME` (resolved w
 | `-i`, `--interface` | `PROFINETCTL_INTERFACE` | | the Ethernet interface |
 | `-o`, `--format` | `PROFINETCTL_FORMAT` (`PROFINETCTL_OUTPUT_FORMAT` stays accepted) | `text` | `text`, `json` or `table` |
 | `--timeout` | `PROFINETCTL_TIMEOUT` | `5s` | time limit of one request |
-| `--pcap FILE` | | | record every frame sent and received (open it with Wireshark) |
+| `--pcap FILE` | | | record every frame sent and received (open it with Wireshark). The frames are written by a goroutine of their own, so that a file that does not keep up (a FIFO whose reader stopped) never holds up the exchange with the devices: up to 4096 frames wait for it, a frame beyond that is not captured, and at the end stderr names the frames not captured. The file holds whole frames only |
 | `--debug` | | | go-profinet's diagnostics on stderr, and the causes of an error |
 | `--allow-operation OP`, `--allow-read-index`, `--allow-write-index`, `--allow-dcp-block`, `--allow-list-file FILE`, `--allow-nothing` | | | restrict what profinetctl may send: see [Allow-list](#allow-list) |
 

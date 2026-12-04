@@ -183,19 +183,29 @@ func TestIOStatisticsInterrupted(t *testing.T) {
 
 func TestReparamAfter(t *testing.T) {
 	t.Parallel()
-	events := make(chan arEvent, 1)
+	s := &arSession{events: make(chan arEvent, 1)}
 	called := false
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	reparamAfter(ctx, time.Hour, func(context.Context) error { called = true; return nil }, events)
-	if called || len(events) != 0 {
+	reparamAfter(ctx, time.Hour, func(context.Context) error { called = true; return nil }, s.push)
+	if called || len(s.events) != 0 {
 		t.Fatal("re-parameterized after the AR ended")
 	}
-	reparamAfter(t.Context(), time.Millisecond, func(context.Context) error { return context.DeadlineExceeded }, events)
-	if e := <-events; e.Event != "reparameterized" || e.Error == "" {
+	reparamAfter(t.Context(), time.Millisecond, func(context.Context) error { return context.DeadlineExceeded }, s.push)
+	if e := <-s.events; e.Event != "reparameterized" || e.Error == "" {
 		t.Fatalf("failed reparameterization: %+v", e)
 	}
-	events <- arEvent{}
-	// A full buffer drops the event instead of blocking.
-	reparamAfter(t.Context(), time.Millisecond, func(context.Context) error { return nil }, events)
+	s.events <- arEvent{}
+	// A full buffer drops the event instead of blocking, and counts it.
+	reparamAfter(t.Context(), time.Millisecond, func(context.Context) error { return nil }, s.push)
+	d, ok := s.droppedEvent()
+	if !ok || d.Dropped != 1 || d.Event != "events-dropped" {
+		t.Fatalf("dropped event %+v, %v", d, ok)
+	}
+	if text, _ := d.MarshalTextOutput(); !strings.HasSuffix(text, " events-dropped 1 events did not fit in the queue\n") {
+		t.Fatalf("text %q", text)
+	}
+	if _, ok := s.droppedEvent(); ok {
+		t.Fatal("the count was reported twice")
+	}
 }

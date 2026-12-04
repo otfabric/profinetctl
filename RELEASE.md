@@ -23,6 +23,51 @@ ending with a `---` line and no `---` line inside a section
 
 ---
 
+## v0.24.0
+
+**Date:** 2026-12-04
+**Previous release:** v0.23.1
+
+`--pcap` writes the capture on a goroutine of its own, so that a capture
+file that does not keep up no longer holds up the exchange with the
+devices; AR events that do not fit in their queue are counted. Built on
+go-profinet v0.28.1, as before.
+
+### Breaking
+
+- **`--pcap` drops frames that the file does not take in time.** Up to
+  4096 frames wait for the capture file; a frame beyond that is not
+  captured. Before, every frame was written on the goroutine that received
+  or sent it, the cyclic output of an AR included, under a lock shared by
+  all of them: a FIFO whose reader (a live Wireshark) fell behind stopped
+  the reception of every frame on the interface and every sender, the
+  device's watchdog expired and the AR was aborted, and the command did
+  not end until the FIFO was read. Now the frames not captured are named
+  at the end, `warning: pcap file <file> is incomplete: <n> frames not
+  captured: the file did not keep up`, after the first write error if
+  there was one. When the interface closes, profinetctl waits at most 2 s
+  for the frames still waiting. The file holds whole frames only and stays
+  a valid pcap file.
+
+### Added
+
+- `connect`, `alarms`: an `events-dropped` event (`dropped`, the count;
+  text: `<time> events-dropped <n> events did not fit in the queue`) comes
+  before the next record when AR events (`state`, `alarm`, `module-diff`,
+  `reparameterized`) did not fit in the queue of 256 that waits for the
+  output. Before, they were dropped without a trace.
+
+### Tests
+
+- `TestCyclicPathIndependentOfCapture`: `connect --pcap` to a FIFO whose
+  reader reads nothing; the AR runs to the end with its inputs and no
+  watchdog expiry, the command ends, stderr names the frames not captured,
+  and the reader gets a pcap header and whole records only. Against
+  v0.23.1 it fails: `connect` does not end while the FIFO takes nothing.
+  `TestPcapTapDropsAndBoundsStop`, `TestARStreamReportsDroppedEvents`.
+
+---
+
 ## v0.23.1
 
 **Date:** 2026-12-01
