@@ -393,6 +393,54 @@ func TestAllowListRefusesTheAR(t *testing.T) {
 	}
 }
 
+// TestAllowListRefusesTheReparameterization: a --reparam the allow-list
+// refuses (no prm-begin) is a reparameterized event with the refusal; the
+// AR runs on, nothing of it reaches the device, and the refusal names the
+// device. A --reparam it allows is written.
+func TestAllowListRefusesTheReparameterization(t *testing.T) {
+	t.Parallel()
+	n := newTestNet(t)
+	d := n.device("dev-a", "192.168.0.10")
+	gf := gsdmlFile(t)
+	base := []string{"-i", "pn0", "connect", "-s", "dev-a", "--gsdml", gf, "--param", "2:1:0x10:0003",
+		"--reparam", "2:1:0x10:0009", "--reparam-after", "200ms", "--duration", "1500ms", "--format", "json",
+		"--allow-write-index", "0x10"}
+	reparam := func(out string) (map[string]any, map[string]any) {
+		t.Helper()
+		var re, sum map[string]any
+		for _, e := range jsonLines(t, out) {
+			switch e["event"] {
+			case "reparameterized":
+				re = e
+			case "summary":
+				sum = e
+			}
+		}
+		if re == nil || sum == nil {
+			t.Fatalf("no reparameterized event or summary\n%s", out)
+		}
+		return re, sum
+	}
+	re, sum := reparam(n.ok(append(base, "--allow-operation", "connect,write,prm-end")...))
+	msg, _ := re["error"].(string)
+	if !strings.Contains(msg, "re-parameterize") || !strings.Contains(msg, "not allowed") || !strings.Contains(msg, "dev-a") {
+		t.Fatalf("refused reparameterized event %v", re)
+	}
+	if sum["state"] != "Running" || sum["stats"].(map[string]any)["aborts"] != float64(0) {
+		t.Fatalf("the AR did not run on: %v", sum)
+	}
+	if w := d.h.recordWrites(); !slices.Equal(w, []string{"2:1:16=0003"}) {
+		t.Fatalf("the device stored %v", w)
+	}
+	re, _ = reparam(n.ok(append(base, "--allow-operation", "connect,write,prm-begin,prm-end")...))
+	if re["error"] != nil {
+		t.Fatalf("allowed reparameterized event %v", re)
+	}
+	if w := d.h.recordWrites(); !slices.Contains(w, "2:1:16=0009") {
+		t.Fatalf("the device stored %v", w)
+	}
+}
+
 func TestAllowListPartialResults(t *testing.T) {
 	t.Parallel()
 	n := newTestNet(t)

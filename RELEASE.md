@@ -23,6 +23,44 @@ ending with a `---` line and no `---` line inside a section
 
 ---
 
+## v0.24.1
+
+**Date:** 2026-12-04
+**Previous release:** v0.24.0
+
+Built on go-profinet v0.29.1 (was v0.28.1). No change to the commands,
+flags, exit codes or JSON output of profinetctl.
+
+### Security
+
+- **GHSA-7w7j-j8rx-54xp**: go-profinet v0.28.1, which profinetctl
+  v0.24.0 is built on (and earlier releases on earlier versions), is
+  affected; go-profinet v0.28.2 and later close it. profinetctl v0.24.1
+  is built on v0.29.1.
+
+### Changed
+
+- **`connect --reparam` refused by the allow-list**: go-profinet v0.29.1
+  asks the allow-list about every step of a re-parameterization, and
+  reports a refusal, before it waits for another re-parameterization of
+  the device. profinetctl reports the refusal as before: a
+  `reparameterized` event with the error (`not allowed`), nothing of the
+  re-parameterization is sent, and the AR runs on. profinetctl does not
+  re-parameterize from a refusal, so nothing else changes.
+
+### Breaking
+
+None.
+
+### Tests
+
+- `TestAllowListRefusesTheReparameterization`: a `--reparam` that the
+  allow-list refuses (no `prm-begin`) is a `reparameterized` event with the
+  refusal, the device keeps the value of `--param` and the AR runs on
+  without an abort; one it allows is written.
+
+---
+
 ## v0.24.0
 
 **Date:** 2026-12-04
