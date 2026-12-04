@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -153,7 +154,8 @@ func beginCapture(f *os.File) (*pcap.Writer, error) {
 }
 
 // endCapture stops the tap, closes f and warns on stderr when the
-// capture could not be written completely.
+// capture could not be written completely: a write error, or frames that
+// did not fit in the queue or were still in it when the wait ended.
 func endCapture(stderr io.Writer, path string, tap *pcapTap, f io.Closer) {
 	err := tap.stop()
 	if cerr := f.Close(); err == nil {
@@ -164,36 +166,139 @@ func endCapture(stderr io.Writer, path string, tap *pcapTap, f io.Closer) {
 	}
 }
 
+// The frames of the --pcap tap wait for the file in a queue of
+// captureQueue frames; when the link closes, the tap waits at most
+// captureDrainTimeout for the queue to be written. Variables for the tests.
+var (
+	captureQueue        = 4096
+	captureDrainTimeout = 2 * time.Second
+)
+
 // pcapTap writes the frames of every tapped port of a link to one pcap
 // file; frames before start (the interface opening) are not recorded.
+//
+// record runs on the l2 reader and on every sender, the cyclic output
+// included, which must not wait for the file: it may be a FIFO that a
+// live Wireshark reads, and stops reading. record only copies the frame
+// into a queue, which one goroutine writes; a frame that finds the queue
+// full is dropped and counted, and every frame is written whole, so the
+// file stays a valid pcap file without it; endCapture reports the count.
 // The first write error stops the capture and is reported at the end.
 type pcapTap struct {
-	mu  sync.Mutex
-	w   *pcap.Writer
-	err error
+	mu     sync.Mutex // guards frames; held to queue a frame, never across a write
+	frames chan capturedFrame
+	stopc  chan struct{} // closed by stop: write what is queued, then end
+	done   chan struct{} // closed when the writer has ended
+	w      *pcap.Writer
+
+	errMu sync.Mutex
+	err   error // the first write error
+
+	lost      atomic.Int64 // dropped in all
+	queued    atomic.Int64
+	written   atomic.Int64
+	abandoned atomic.Bool // stop gave up waiting: write nothing more
+}
+
+// capturedFrame is a frame and the time the tap saw it.
+type capturedFrame struct {
+	at time.Time
+	b  []byte
 }
 
 func (t *pcapTap) start(w *pcap.Writer) {
 	t.mu.Lock()
+	defer t.mu.Unlock()
 	t.w = w
-	t.mu.Unlock()
+	t.frames = make(chan capturedFrame, captureQueue)
+	t.stopc, t.done = make(chan struct{}), make(chan struct{})
+	go t.run(t.frames, t.stopc, t.done)
 }
 
+// record queues a copy of b without blocking.
 func (t *pcapTap) record(b []byte) {
+	f := capturedFrame{at: time.Now(), b: append([]byte(nil), b...)}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.w == nil || t.err != nil {
+	if t.frames == nil {
 		return
 	}
-	t.err = t.w.WriteFrame(time.Now(), b)
+	select {
+	case t.frames <- f:
+		t.queued.Add(1)
+	default:
+		t.lost.Add(1)
+	}
 }
 
-// stop ends the capture and returns its first write error.
+func (t *pcapTap) run(frames <-chan capturedFrame, stopc <-chan struct{}, done chan<- struct{}) {
+	defer close(done)
+	for {
+		select {
+		case f := <-frames:
+			t.write(f)
+		case <-stopc:
+			for {
+				select {
+				case f := <-frames:
+					t.write(f)
+				default:
+					return
+				}
+			}
+		}
+	}
+}
+
+// write writes f, unless the capture has failed or was abandoned.
+func (t *pcapTap) write(f capturedFrame) {
+	if t.abandoned.Load() {
+		return
+	}
+	if t.firstErr() == nil {
+		if err := t.w.WriteFrame(f.at, f.b); err != nil {
+			t.errMu.Lock()
+			t.err = err
+			t.errMu.Unlock()
+		}
+	}
+	t.written.Add(1)
+}
+
+func (t *pcapTap) firstErr() error {
+	t.errMu.Lock()
+	defer t.errMu.Unlock()
+	return t.err
+}
+
+// stop ends the capture, waiting at most captureDrainTimeout for the
+// queued frames to be written, and returns its first write error, or the
+// number of frames not captured.
 func (t *pcapTap) stop() error {
 	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.w = nil
-	return t.err
+	frames := t.frames
+	t.frames = nil
+	t.mu.Unlock()
+	if frames == nil {
+		return t.firstErr()
+	}
+	close(t.stopc)
+	timer := time.NewTimer(captureDrainTimeout)
+	defer timer.Stop()
+	select {
+	case <-t.done:
+	case <-timer.C:
+		t.abandoned.Store(true)
+	}
+	err := t.firstErr()
+	if n := t.lost.Load() + t.queued.Load() - t.written.Load(); n > 0 {
+		lost := fmt.Errorf("%d frames not captured: the file did not keep up", n)
+		if err == nil {
+			return lost
+		}
+		return fmt.Errorf("%w; %w", err, lost)
+	}
+	return err
 }
 
 // openError classifies a failure to open an interface.

@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -480,6 +481,8 @@ type arEvent struct {
 	Error string `json:"error,omitempty"`
 	// alarm
 	Alarm *alarmView `json:"alarm,omitempty"`
+	// events-dropped: the events that did not fit in the queue
+	Dropped int64 `json:"dropped,omitempty"`
 }
 
 type alarmView struct {
@@ -530,6 +533,8 @@ func (e arEvent) MarshalTextOutput() (string, error) {
 			s.WriteString(" data " + a.Data)
 		}
 		return s.String() + "\n", nil
+	case "events-dropped":
+		return fmt.Sprintf("%s events-dropped %d events did not fit in the queue\n", e.Time, e.Dropped), nil
 	default:
 		return strings.TrimRight(fmt.Sprintf("%s %s %s", e.Time, e.Event, e.Error), " ") + "\n", nil
 	}
@@ -552,7 +557,32 @@ type arSession struct {
 	dev    *controller.Device
 	parsed *parsedAR
 	events chan arEvent
+	// dropped counts the events that found events full, since the stream
+	// last reported them.
+	dropped atomic.Int64
 }
+
+// push queues e for the stream without blocking: the controller calls
+// OnState and OnAlarm on its own goroutines. An event that finds the queue
+// full is dropped and counted; the stream reports the count.
+func (s *arSession) push(e arEvent) {
+	select {
+	case s.events <- e:
+	default:
+		s.dropped.Add(1)
+	}
+}
+
+// droppedEvent returns the events-dropped event of the events dropped since
+// the last one, if any.
+func (s *arSession) droppedEvent() (arEvent, bool) {
+	n := s.dropped.Swap(0)
+	return arEvent{Time: stamp(), Event: "events-dropped", Dropped: n}, n > 0
+}
+
+// arEventQueue is how many AR events wait for the stream; a variable for the
+// tests.
+var arEventQueue = 256
 
 func stamp() string { return time.Now().Format("15:04:05.000") }
 
@@ -586,13 +616,8 @@ func (a *app) establish(ctx context.Context, o *arOptions, p *parsedAR) (*arSess
 		s.link.Close()
 		return nil, classify("controller", err)
 	}
-	as := &arSession{session: s, ctrl: ctrl, parsed: p, events: make(chan arEvent, 256)}
-	push := func(e arEvent) {
-		select {
-		case as.events <- e:
-		default:
-		}
-	}
+	as := &arSession{session: s, ctrl: ctrl, parsed: p, events: make(chan arEvent, arEventQueue)}
+	push := as.push
 	cfg := p.cfg
 	cfg.ReconnectMin = 200 * time.Millisecond
 	cfg.RPCTimeout = a.timeout
@@ -945,13 +970,20 @@ func (a *app) streamAR(c *cobra.Command, o *arOptions, duration, interval time.D
 			var rwg sync.WaitGroup
 			defer func() { rcancel(); rwg.Wait() }()
 			rwg.Go(func() {
-				reparamAfter(rctx, o.reparamAfter, func(ctx context.Context) error { return s.dev.Reparameterize(ctx, p.reparams) }, s.events)
+				reparamAfter(rctx, o.reparamAfter, func(ctx context.Context) error { return s.dev.Reparameterize(ctx, p.reparams) }, s.push)
 			})
 		}
+		// write writes v, after an events-dropped event when events were
+		// dropped since the last record.
 		var mu sync.Mutex
 		write := func(v any) error {
 			mu.Lock()
 			defer mu.Unlock()
+			if d, ok := s.droppedEvent(); ok {
+				if err := out.Write(d); err != nil {
+					return errs.Output(errs.CodeOutputWriteFailed, err)
+				}
+			}
 			if err := out.Write(v); err != nil {
 				return errs.Output(errs.CodeOutputWriteFailed, err)
 			}
@@ -999,9 +1031,8 @@ func (a *app) streamAR(c *cobra.Command, o *arOptions, duration, interval time.D
 }
 
 // reparamAfter waits d, then re-parameterizes the AR and reports the
-// result as an event (dropped when the event buffer is full). It returns
-// at once when ctx ends first.
-func reparamAfter(ctx context.Context, d time.Duration, reparam func(context.Context) error, events chan<- arEvent) {
+// result as an event, with push. It returns at once when ctx ends first.
+func reparamAfter(ctx context.Context, d time.Duration, reparam func(context.Context) error, push func(arEvent)) {
 	t := time.NewTimer(d)
 	defer t.Stop()
 	select {
@@ -1013,10 +1044,7 @@ func reparamAfter(ctx context.Context, d time.Duration, reparam func(context.Con
 	if err := reparam(ctx); err != nil {
 		e.Error = classify("", err).Error()
 	}
-	select {
-	case events <- e:
-	default:
-	}
+	push(e)
 }
 
 // summary is the final record of a connect.
