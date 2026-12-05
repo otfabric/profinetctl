@@ -23,6 +23,52 @@ ending with a `---` line and no `---` line inside a section
 
 ---
 
+## v0.24.2
+
+**Date:** 2026-12-05
+**Previous release:** v0.24.1
+
+Built on go-profinet v0.31.0 (was v0.29.1). No change to the commands,
+flags, exit codes or JSON output of profinetctl.
+
+### Security
+
+- go-profinet v0.29.1, which profinetctl v0.24.1 is built on (and earlier
+  releases on earlier versions), is affected by
+  **GHSA-rwx4-pp2h-w4vh**, **GHSA-wh99-6cmr-x383**,
+  **GHSA-pr38-2j54-f5v6**, **GHSA-jvr3-5vf5-57p5**,
+  **GHSA-q9g6-pq8p-3gxj** and **GHSA-vf77-gf4j-r3mq**; go-profinet
+  v0.30.0 and later close them. profinetctl v0.24.2 is built on v0.31.0.
+
+### Changed
+
+- **Controller notifications**: go-profinet v0.30.0 calls the
+  controller's `OnState` and `OnAlarm` after the event, on a goroutine of
+  its own, through a bounded queue. profinetctl's callbacks only queue the
+  event for the stream without waiting (and report what they drop as
+  `events-dropped`, as before), so the library's queue empties as fast as
+  it fills; the stream's events and their order are unchanged.
+- **Log output**: go-profinet v0.30.0 delivers its log entries on a
+  goroutine of its own. With `--debug`, a library line on stderr may
+  appear slightly after the event it describes; stdout is unchanged.
+- **DCP Set**: a device built on go-profinet v0.30.0 or later answers a
+  Set that arrives while another tool's Set runs with "resource error".
+  profinetctl reports it as any refused block (`dcp_block_error`).
+- profinetctl's LLDP listener (no `Local`, no transmission) and its use
+  of `rt` (none) are not affected by the v0.31.0 changes to `lldp.Agent`
+  and `rt.Provider`.
+
+### Breaking
+
+None.
+
+### Tests
+
+- No test changes: the suite passes against go-profinet v0.31.0
+  unchanged.
+
+---
+
 ## v0.24.1
 
 **Date:** 2026-12-04
