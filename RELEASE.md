@@ -23,6 +23,36 @@ ending with a `---` line and no `---` line inside a section
 
 ---
 
+## v0.24.3
+
+**Date:** 2026-12-08
+**Previous release:** v0.24.2
+
+Built on go-profinet v0.32.0 (was v0.31.0). No change to the commands,
+flags, exit codes or JSON output of profinetctl.
+
+### Changed behaviour (from go-profinet)
+
+- **`ar`**: the input data hold time starts with the device's first valid
+  input frame, not at the ApplicationReady. Until that frame arrives,
+  `--activity-timeout` (default 10 s) bounds the wait. A device that
+  starts its inputs late no longer has its AR aborted after one data hold
+  time; one that sends none fails after the activity timeout ("no valid
+  input frame within the activity timeout") instead.
+- **`ar`**: primary input frames without DataValid no longer reload the
+  data hold time. A device that sends only such frames ends the AR as if
+  it had sent none.
+- go-profinet issue #148 has the background; its v0.32.0 release notes
+  list every change.
+
+### Tests
+
+- `TestStationAnswersWithAnotherName` gives the device it expects to find
+  2 s to answer instead of 300 ms. Under -race, with the package's tests
+  in parallel, CI missed the answer once.
+
+---
+
 ## v0.24.2
 
 **Date:** 2026-12-05
