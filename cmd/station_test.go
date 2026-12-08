@@ -114,13 +114,15 @@ func TestStationAnswersWithAnotherName(t *testing.T) {
 		t.Fatalf("discover --station pump-7: %+v", dr.Devices)
 	}
 	// With the station named on the segment as well, it is the one found.
+	// Its answer gets 2 s: under -race, with the package's tests in
+	// parallel, 300 ms was missed once (CI, Go 1.27).
 	n.device("pump-7", "192.168.0.30")
 	var ir identifyResult
-	n.json(&ir, "-i", "pn0", "identify", "--station", "pump-7", "--wait", "300ms")
+	n.json(&ir, "-i", "pn0", "identify", "--station", "pump-7", "--wait", "2s")
 	if ir.Device.NameOfStation != "pump-7" || ir.Device.IP != "192.168.0.30" {
 		t.Fatalf("identify --station pump-7: %+v", ir.Device)
 	}
-	n.json(&dr, "-i", "pn0", "discover", "--station", "pump-7", "--wait", "300ms")
+	n.json(&dr, "-i", "pn0", "discover", "--station", "pump-7", "--wait", "2s")
 	if len(dr.Devices) != 1 || dr.Devices[0].NameOfStation != "pump-7" {
 		t.Fatalf("discover --station pump-7: %+v", dr.Devices)
 	}

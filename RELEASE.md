@@ -47,7 +47,9 @@ flags, exit codes or JSON output of profinetctl.
 
 ### Tests
 
-- No test changes: the suite passes against go-profinet v0.32.0 unchanged.
+- `TestStationAnswersWithAnotherName` gives the device it expects to find
+  2 s to answer instead of 300 ms. Under -race, with the package's tests
+  in parallel, CI missed the answer once.
 
 ---
 
