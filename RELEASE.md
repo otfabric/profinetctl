@@ -23,6 +23,25 @@ ending with a `---` line and no `---` line inside a section
 
 ---
 
+## v0.24.4
+
+**Date:** 2026-12-08
+**Previous release:** v0.24.3
+
+Built on go-profinet v0.33.0 (was v0.32.0). No change to the commands,
+flags, exit codes or JSON output of profinetctl.
+
+### Notes
+
+- go-profinet v0.33.0's IO-Device serves RecordOutputDataObjectElement
+  (0x8029). profinetctl runs no device; `record read` of index 0x8029
+  against a go-profinet v0.33.0 device now returns the record instead of
+  "invalid index".
+- The rest of v0.33.0 is tests and a test-only hook of the controller;
+  its release notes list every change.
+
+---
+
 ## v0.24.3
 
 **Date:** 2026-12-08
