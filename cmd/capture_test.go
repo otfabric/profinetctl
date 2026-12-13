@@ -46,6 +46,7 @@ var errDiskFull = errors.New("disk full")
 // and its error names the frames not captured, after a write error if there
 // was one. Not parallel: it changes captureQueue and captureDrainTimeout.
 func TestPcapTapDropsAndBoundsStop(t *testing.T) {
+	checkGoroutines(t) // the writer of each tap ends
 	oldQ, oldD := captureQueue, captureDrainTimeout
 	captureQueue, captureDrainTimeout = 2, 50*time.Millisecond
 	t.Cleanup(func() { captureQueue, captureDrainTimeout = oldQ, oldD })

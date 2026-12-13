@@ -1,0 +1,57 @@
+name: Extended
+run-name: "Extended (${{ github.event_name }}) by @${{ github.actor }}"
+
+# The extended tier (otfabric/engineering standards/testing.md#ci-tiers),
+# nightly and by hand: every fuzz target for ten minutes instead of the ten
+# seconds of CI, and the unit tests ten times under the race detector, which
+# repeats the goroutine leak check of the cmd package (cmd/leakcheck_test.go)
+# as often.
+
+on:
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+    inputs:
+      fuzztime:
+        description: "Time per fuzz target"
+        required: false
+        default: "10m"
+
+permissions:
+  contents: read
+
+env:
+  GOWORK: "off"
+
+jobs:
+  # Go 1.27: on Go 1.26 (to 1.26.11) the end of -fuzztime can fail a target
+  # with "context deadline exceeded" and no failing input (go.dev/issue/75804,
+  # fixed in Go 1.27.0).
+  fuzz:
+    name: Fuzz (extended)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.x"
+      - run: make fuzz FUZZTIME=${{ inputs.fuzztime || '10m' }}
+      - name: Upload the failing inputs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-failures
+          path: "**/testdata/fuzz/"
+          if-no-files-found: warn
+
+  stress:
+    name: Stress (race, repeated)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go test -race -count=10 -timeout=80m ./...

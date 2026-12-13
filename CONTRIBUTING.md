@@ -58,5 +58,6 @@ Small, focused commits with messages that say why. Pull requests run CI (`.githu
 | Push to a branch | none | nothing; dispatch `ci.yml` to test a branch without a pull request |
 | Push to `main` | `docs.yml` | the light checks; the merged commit was tested as the pull request's merge commit |
 | Release | `release.yml` | the release workflow tests the release commit again |
+| Nightly, or dispatched | `extended.yml` | every fuzz target for 10 minutes (Go 1.27), the tests ten times with the race detector ([TESTING.md](TESTING.md#extended-tier)) |
 
 Documentation means an added or modified `*.md` file outside `.github/`, `testdata/` and `vendor/`, other than `AGENTS.md` and `CLAUDE.md`. A deleted or renamed document, or any other file, runs everything. `OT Fabric Required Checks` fails unless every job that applies succeeded; its summary lists them.
