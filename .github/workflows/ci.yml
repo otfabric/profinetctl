@@ -100,6 +100,57 @@ jobs:
         run: make -C profinet-interop image-pnet || { sleep 30; make -C profinet-interop image-pnet; }
       - run: make pnet-smoke
 
+  # make interop (TEST-009): the built binary against p-net and pnio-rs, the
+  # adapter images of profinet-interop, built here from its source at
+  # PROFINETCTL_INTEROP_REF (p-net's GPL image is not published; pnio-rs is
+  # not published either). Keep the pin on a released version.
+  interop:
+    name: Interop against p-net and pnio-rs (Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PROFINETCTL_INTEROP_REF: v0.20.1
+      PROFINETCTL_REQUIRE_INTEROP: "1"
+      GOWORK: "off"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Check out profinet-interop
+        uses: actions/checkout@v7
+        with:
+          repository: otfabric/profinet-interop
+          ref: ${{ env.PROFINETCTL_INTEROP_REF }}
+          path: profinet-interop
+      - name: Build the p-net and pnio-rs images
+        # Once more on failure: a Debian mirror mid-sync fails apt-get with
+        # a hash mismatch now and then.
+        run: |
+          for a in pnet pnio-rs; do
+            make -C profinet-interop image-$a || { sleep 30; make -C profinet-interop image-$a; } || exit 1
+          done
+      - run: PROFINETCTL_INTEROP_RESULTS="$RUNNER_TEMP/interop-results" make interop
+      - name: Summary
+        if: always()
+        run: |
+          f="$RUNNER_TEMP/interop-results/results.json"
+          [ -f "$f" ] || { echo "No results.json" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+          {
+            echo "### Interop (profinet-interop $PROFINETCTL_INTEROP_REF)"
+            echo
+            echo "| Scenario | Outcome |"
+            echo "|---|---|"
+            jq -r '.results[] | "| \(.id) | \(.outcome) |"' "$f"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: interop-results
+          path: ${{ runner.temp }}/interop-results/
+          if-no-files-found: warn
+
   # The shared workflow builds for 64-bit only; linux/arm/v7 is a release target, where int
   # has 32 bits.
   cross:

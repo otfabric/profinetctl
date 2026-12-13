@@ -1,4 +1,4 @@
-.PHONY: help all run test coverage cover compile cross lint lint-ci fmt fmt-check vet vuln build build-nocheck build-all release-all install clean pnet-smoke examples-doc release-notes-check e2e coverage-pkg-check fuzz docs-check
+.PHONY: help all run test coverage cover compile cross lint lint-ci fmt fmt-check vet vuln build build-nocheck build-all release-all install clean pnet-smoke examples-doc release-notes-check e2e coverage-pkg-check fuzz docs-check interop
 
 help: ## This help
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z0-9_-]+:.*?## / {printf "\033[36m%-30s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -174,6 +174,13 @@ release-all: build-all ## Package the build binaries into tar.gz (Unix) or zip (
 
 examples-doc: ## Regenerate docs/EXAMPLES.md: real output against p-net and go-profinet devices in Docker
 	@scripts/examples.sh
+
+# The interop suite (TEST-009): the built binary against p-net and pnio-rs,
+# images of profinet-interop built locally (its image-pnet and image-pnio-rs
+# targets). PROFINETCTL_REQUIRE_INTEROP=1 fails on a missing Docker or image
+# instead of skipping; PROFINETCTL_INTEROP_RESULTS=<dir> writes results.json.
+interop: ## Run the interop suite against p-net and pnio-rs in Docker (needs profinet-interop-pnet:dev and profinet-interop-pnio-rs:dev)
+	@go test -count=1 -tags=interop -timeout 20m -v ./interop/...
 
 pnet-smoke: ## Run profinetctl against p-net in Docker (needs profinet-interop-pnet:dev, profinet-interop's image-pnet target)
 	@scripts/pnet-smoke.sh
