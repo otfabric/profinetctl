@@ -23,6 +23,25 @@ ending with a `---` line and no `---` line inside a section
 
 ---
 
+## v0.24.6
+
+**Date:** 2026-12-13
+**Previous release:** v0.24.5
+
+Built on go-profinet v0.33.2 (was v0.33.1). No change to the commands,
+flags, exit codes or JSON output of profinetctl.
+
+### Fixes
+
+- go-profinet v0.33.2: on Linux, the AF_PACKET backend completes the UDP or
+  TCP checksum of an IPv4 frame that the kernel hands over with it left to
+  checksum offload (a frame sent by the same host, or through a veth such
+  as a container's interface). The user-space IP stack used to drop those
+  datagrams as bad checksums, so RPC from a peer in another container on
+  the same host failed.
+
+---
+
 ## v0.24.5
 
 **Date:** 2026-12-09
