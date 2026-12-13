@@ -81,7 +81,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      PNET_SMOKE_INTEROP_REF: v0.15.0
+      PNET_SMOKE_INTEROP_REF: v0.20.1
       GOWORK: "off"
     steps:
       - uses: actions/checkout@v7
