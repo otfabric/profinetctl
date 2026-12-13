@@ -23,6 +23,30 @@ ending with a `---` line and no `---` line inside a section
 
 ---
 
+## v0.24.7
+
+**Date:** 2026-12-13
+**Previous release:** v0.24.6
+
+Built on go-profinet v0.34.0 (was v0.33.2). No change to the commands,
+flags, exit codes or JSON output of profinetctl.
+
+### Changes
+
+- go-profinet v0.34.0: closing a controller at the end of a command takes
+  at most its `CloseTimeout` plus one second, the Release of an AR
+  included, where it could take about `CloseTimeout` plus the RPC timeout
+  when a device did not answer the Release.
+- go-profinet v0.34.0: the allow-list's refusal callback, which records
+  the target in a refusal's JSON error, is bounded by the refused call's
+  context.
+- Repository on otfabric/engineering policy 1.11 (since #69): a goroutine
+  leak check for the command tests, an interop suite against p-net and
+  pnio-rs (`make interop`), a nightly fuzz and race workflow, TESTING.md,
+  LIMITATIONS.md and ARCHITECTURE.md.
+
+---
+
 ## v0.24.6
 
 **Date:** 2026-12-13
