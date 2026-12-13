@@ -32,7 +32,8 @@ func TestMain(m *testing.M) {
 	// Cycles of 4 ms with a hold of 3 cycles are too short for the race
 	// detector on a loaded machine.
 	defaultWatchdog, defaultDataHold = 50, 50
-	os.Exit(m.Run())
+	// Every goroutine the tests start has ended after them (leakcheck_test.go).
+	os.Exit(runCheckingGoroutines(m))
 }
 
 // testModel is the device of the tests: 8 octets in (slot 1), 4 octets out

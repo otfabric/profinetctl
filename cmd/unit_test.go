@@ -163,6 +163,8 @@ func TestLink(t *testing.T) {
 	w, _ := pcap.NewWriter(&buf)
 	tap := &pcapTap{}
 	tap.start(w)
+	// Its writer ends at stop (found by the leak check of TestMain).
+	defer func() { _ = tap.stop() }()
 	tp := &tappedPort{Port: ep, tap: tap}
 	if err := tp.JoinMulticast(ethernet.LLDPMulticast); err != nil {
 		t.Fatal(err)
