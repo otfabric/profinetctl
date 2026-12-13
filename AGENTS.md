@@ -16,6 +16,9 @@ This repository follows **otfabric/engineering policy 1.11**, profile **cli** (`
 | JSON output contract | docs/json-output.md |
 | Commands and usage | README.md |
 | How to contribute | CONTRIBUTING.md |
+| How to test, every tier | TESTING.md |
+| Packages, backends, goroutines | ARCHITECTURE.md |
+| What is not supported or not verified | LIMITATIONS.md |
 | Protocol behaviour | go-profinet |
 | Release history | RELEASE.md (`## vX.Y.Z` … `---`) |
 
@@ -39,6 +42,7 @@ This repository follows **otfabric/engineering policy 1.11**, profile **cli** (`
 | RELEASE.md | `make release-notes-check` |
 | documented examples | `make examples-doc` (Docker, p-net) |
 | behaviour against p-net | `make pnet-smoke` (Docker and python3; needs the image `profinet-interop-pnet:dev`, built by the sibling repository profinet-interop's image-pnet target; CI builds it at the pin in ci.yml) |
+| behaviour against independent devices | `make interop` (Docker; needs `profinet-interop-pnet:dev` and `profinet-interop-pnio-rs:dev`, built by profinet-interop's image-pnet and image-pnio-rs targets; CI builds them at the pin in ci.yml) |
 
 ## Definition of Done
 
