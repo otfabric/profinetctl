@@ -23,6 +23,21 @@ ending with a `---` line and no `---` line inside a section
 
 ---
 
+## v0.24.8
+
+**Date:** 2026-12-14
+**Previous release:** v0.24.7
+
+Built on go-profinet v0.34.1 (was v0.34.0). No change to the commands,
+flags, exit codes or JSON output of profinetctl.
+
+### Notes
+
+- go-profinet v0.34.1 has no library change: it runs its device tests in
+  parallel so that the race run fits CI's time limit.
+
+---
+
 ## v0.24.7
 
 **Date:** 2026-12-13
