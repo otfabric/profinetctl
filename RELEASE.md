@@ -23,6 +23,22 @@ ending with a `---` line and no `---` line inside a section
 
 ---
 
+## v0.24.9
+
+**Date:** 2026-12-14
+**Previous release:** v0.24.8
+
+Built on go-profinet v0.34.2 (was v0.34.1). No change to the commands,
+flags, exit codes or JSON output of profinetctl.
+
+### Notes
+
+- go-profinet v0.34.2 has no library change: it records interop evidence
+  against profinet-interop v0.20.4 (pnio-rs v0.2.1) and fixes two of its
+  own tests.
+
+---
+
 ## v0.24.8
 
 **Date:** 2026-12-14
