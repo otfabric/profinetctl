@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/otfabric/go-profinet/device"
 	"github.com/otfabric/go-profinet/gsdml"
@@ -47,6 +48,10 @@ func profileGSDMLFile(t *testing.T) string {
 // planned by gsdml plan, and written by connect at the AR's start.
 func TestProfileRecords(t *testing.T) {
 	t.Parallel()
+	synctest.Test(t, testProfileRecords)
+}
+
+func testProfileRecords(t *testing.T) {
 	n := newTestNet(t)
 	gf := profileGSDMLFile(t)
 

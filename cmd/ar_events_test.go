@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -20,6 +21,10 @@ func (failingStdout) Write([]byte) (int, error) { return 0, errors.New("broken p
 // stream that cannot write it exits 10. Not parallel: it changes
 // arEventQueue.
 func TestARStreamReportsDroppedEvents(t *testing.T) {
+	synctest.Test(t, testARStreamReportsDroppedEvents)
+}
+
+func testARStreamReportsDroppedEvents(t *testing.T) {
 	old := arEventQueue
 	arEventQueue = 1 // the state changes up to Running do not fit
 	t.Cleanup(func() { arEventQueue = old })

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/otfabric/go-profinet/controller"
 	"github.com/otfabric/go-profinet/dcp"
@@ -370,6 +371,10 @@ func TestAllowListRefusesDCPSets(t *testing.T) {
 
 func TestAllowListRefusesTheAR(t *testing.T) {
 	t.Parallel()
+	synctest.Test(t, testAllowListRefusesTheAR)
+}
+
+func testAllowListRefusesTheAR(t *testing.T) {
 	n := newTestNet(t)
 	d := n.device("dev-a", "192.168.0.10")
 	gf := gsdmlFile(t)
@@ -399,6 +404,10 @@ func TestAllowListRefusesTheAR(t *testing.T) {
 // device. A --reparam it allows is written.
 func TestAllowListRefusesTheReparameterization(t *testing.T) {
 	t.Parallel()
+	synctest.Test(t, testAllowListRefusesTheReparameterization)
+}
+
+func testAllowListRefusesTheReparameterization(t *testing.T) {
 	n := newTestNet(t)
 	d := n.device("dev-a", "192.168.0.10")
 	gf := gsdmlFile(t)

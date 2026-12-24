@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/otfabric/go-profinet"
 	"github.com/otfabric/go-profinet/gsdml"
@@ -128,6 +129,10 @@ func TestGSDMLPlanErrors(t *testing.T) {
 // An AR writes the planned records before PrmEnd: the device stores them.
 func TestConnectParamValue(t *testing.T) {
 	t.Parallel()
+	synctest.Test(t, testConnectParamValue)
+}
+
+func testConnectParamValue(t *testing.T) {
 	n := newTestNet(t)
 	d := n.device("dev-a", "192.168.0.10")
 	gf := paramGSDMLFile(t, paramRecord)
@@ -139,6 +144,10 @@ func TestConnectParamValue(t *testing.T) {
 
 func TestConnectParamValueErrors(t *testing.T) {
 	t.Parallel()
+	synctest.Test(t, testConnectParamValueErrors)
+}
+
+func testConnectParamValueErrors(t *testing.T) {
 	n := newTestNet(t)
 	n.device("dev-a", "192.168.0.10")
 	gf := paramGSDMLFile(t, paramRecord)

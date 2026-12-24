@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/otfabric/go-profinet"
@@ -64,6 +65,10 @@ func TestRecordReadWrite(t *testing.T) {
 
 func TestRecordWithoutIPOrDeviceAccess(t *testing.T) {
 	t.Parallel()
+	synctest.Test(t, testRecordWithoutIPOrDeviceAccess)
+}
+
+func testRecordWithoutIPOrDeviceAccess(t *testing.T) {
 	n := newTestNet(t)
 	n.device("no-ip", "")
 	n.device("no-sar", "192.168.0.11", func(c *device.Config) { c.RejectSupervisorAR = true })

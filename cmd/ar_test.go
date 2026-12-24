@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/otfabric/go-profinet/controller"
@@ -121,6 +122,10 @@ func TestGSDMLCommands(t *testing.T) {
 
 func TestConnect(t *testing.T) {
 	t.Parallel()
+	synctest.Test(t, testConnect)
+}
+
+func testConnect(t *testing.T) {
 	n := newTestNet(t)
 	d := n.device("dev-a", "192.168.0.10")
 	gf := gsdmlFile(t)
@@ -200,6 +205,10 @@ func TestConnect(t *testing.T) {
 // reports it; the device's record holds the new value.
 func TestConnectReparam(t *testing.T) {
 	t.Parallel()
+	synctest.Test(t, testConnectReparam)
+}
+
+func testConnectReparam(t *testing.T) {
 	n := newTestNet(t)
 	n.device("dev-a", "192.168.0.10")
 	gf := gsdmlFile(t)
@@ -218,6 +227,10 @@ func TestConnectReparam(t *testing.T) {
 
 func TestConnectErrors(t *testing.T) {
 	t.Parallel()
+	synctest.Test(t, testConnectErrors)
+}
+
+func testConnectErrors(t *testing.T) {
 	n := newTestNet(t)
 	n.device("dev-a", "192.168.0.10")
 	gf, mf := gsdmlFile(t), modelFile(t)
@@ -333,6 +346,10 @@ func TestPlugSlotRules(t *testing.T) {
 
 func TestARAndIOCR(t *testing.T) {
 	t.Parallel()
+	synctest.Test(t, testARAndIOCR)
+}
+
+func testARAndIOCR(t *testing.T) {
 	n := newTestNet(t)
 	n.device("dev-a", "192.168.0.10")
 	gf := gsdmlFile(t)
@@ -381,6 +398,10 @@ func TestARAndIOCR(t *testing.T) {
 
 func TestIO(t *testing.T) {
 	t.Parallel()
+	synctest.Test(t, testIO)
+}
+
+func testIO(t *testing.T) {
 	n := newTestNet(t)
 	d := n.device("dev-a", "192.168.0.10")
 	gf := gsdmlFile(t)
@@ -461,6 +482,10 @@ func TestIO(t *testing.T) {
 
 func TestAlarms(t *testing.T) {
 	t.Parallel()
+	synctest.Test(t, testAlarms)
+}
+
+func testAlarms(t *testing.T) {
 	n := newTestNet(t)
 	d := n.device("dev-a", "192.168.0.10")
 	go diagnoseWhenRunning(d, 3, pnio.DiagnosisItem{ChannelNumber: 2, ChannelProperties: pnio.ChanDirOutput, ErrorType: pnio.ChannelErrShortCircuit})

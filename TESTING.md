@@ -18,6 +18,8 @@ Every command runs in process against go-profinet IO-Devices on a virtual Ethern
 
 `cmd/harness_test.go` builds a go-profinet `vnet` network with go-profinet IO-Devices on it (`newTestNet`, `n.device`) and runs `cmd.Run` with the arguments a user would type, checking stdout, stderr and the exit code. The tests run with the race detector (`make test`).
 
+A test that opens an AR runs on the fake clock of `testing/synctest` (`synctest.Test(t, testConnect)`). Controller and device send a frame every few milliseconds and end the AR when none arrives within the data hold time (200 ms in the tests), so on the real clock a test process that the machine does not run for that long loses the AR, as a real controller would: the nightly stress job failed on that on 2026-12-18, 2026-12-19 and 2026-12-23. The virtual network, both protocol stacks and the commands are in memory, so in a synctest bubble time passes only when all of them wait, and the timing assertions do not depend on the load. `TestCyclicPathIndependentOfCapture` stays on the real clock: its capture writer blocks in a FIFO, where a fake clock stands still. e2e and interop run the binary on the real clock.
+
 ### End to end
 
 `make e2e` builds `bin/profinetctl` and runs `e2e/` against it (`PROFINETCTL_E2E_BIN`). The cases that interrupt a listening command need an interface the binary can open, named by `PROFINETCTL_E2E_INTERFACE`; without it they are skipped. CI creates a veth pair and runs `make e2e E2E_SETCAP=1`, which gives the binary `CAP_NET_RAW` and `CAP_NET_ADMIN`.

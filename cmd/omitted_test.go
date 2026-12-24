@@ -5,6 +5,7 @@ package cmd
 import (
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/otfabric/go-profinet/device"
 	"github.com/otfabric/go-profinet/gsdml"
@@ -193,6 +194,10 @@ func TestPlugSubmoduleAmbiguousIdent(t *testing.T) {
 // submodules; the AR runs against a device of that model.
 func TestConnectPlugSubmodule(t *testing.T) {
 	t.Parallel()
+	synctest.Test(t, testConnectPlugSubmodule)
+}
+
+func testConnectPlugSubmodule(t *testing.T) {
 	n := newTestNet(t)
 	doc := configurableDoc(t, false)
 	gf := docFile(t, "configurable.xml", doc)
@@ -248,6 +253,10 @@ func TestConnectPlugSubmodule(t *testing.T) {
 // of gsdml modules, gsdml submodules and connect.
 func TestRefusedDAPDefaultConfiguration(t *testing.T) {
 	t.Parallel()
+	synctest.Test(t, testRefusedDAPDefaultConfiguration)
+}
+
+func testRefusedDAPDefaultConfiguration(t *testing.T) {
 	n := newTestNet(t)
 	doc := configurableDoc(t, true)
 	if _, err := gsdml.ToModel(doc, ""); err == nil {
