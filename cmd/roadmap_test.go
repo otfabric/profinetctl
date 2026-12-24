@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/otfabric/go-profinet/controller"
@@ -145,6 +146,10 @@ func TestTopologyCheck(t *testing.T) {
 
 func TestConnectSlotsAndPeerChecks(t *testing.T) {
 	t.Parallel()
+	synctest.Test(t, testConnectSlotsAndPeerChecks)
+}
+
+func testConnectSlotsAndPeerChecks(t *testing.T) {
 	n := newTestNet(t)
 	d := n.device("dev-a", "192.168.0.10")
 	// Only slot 1 (shared device), and a peer check that cannot hold.

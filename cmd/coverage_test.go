@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -159,6 +160,10 @@ func TestLinkPortTooLong(t *testing.T) {
 // TestIOStatisticsInterrupted: Ctrl-C before --duration ends is exit 130.
 func TestIOStatisticsInterrupted(t *testing.T) {
 	t.Parallel()
+	synctest.Test(t, testIOStatisticsInterrupted)
+}
+
+func testIOStatisticsInterrupted(t *testing.T) {
 	n := newTestNet(t)
 	d := n.device("dev-a", "192.168.0.10")
 	ctx, cancel := context.WithCancel(context.Background())

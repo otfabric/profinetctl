@@ -43,7 +43,7 @@ runs formatting (`fmt`, `fmt-check` with the gofmt of the Go version in go.mod),
 - Every result type implements `MarshalTextOutput` and `TableHeaders`/`TableRows`; JSON field names are snake_case ([docs/json-output.md](docs/json-output.md)).
 - Errors returned by commands are typed (`internal/errs`): pick the kind by who is at fault (the user: usage or invalid input; the host: transport; the device: timeout, refused, protocol). go-profinet errors go through `classify`.
 - Commands that change a device validate every flag before sending anything.
-- New commands get tests in `cmd/*_test.go` against the virtual network (`harness_test.go`): real go-profinet IO-Devices, no privileges, no hardware.
+- New commands get tests in `cmd/*_test.go` against the virtual network (`harness_test.go`): real go-profinet IO-Devices, no privileges, no hardware. One that opens an AR runs in `synctest.Test` ([TESTING.md](TESTING.md#unit-and-integration)).
 - Files carry `// SPDX-License-Identifier: MIT`.
 
 ## Commits and pull requests
