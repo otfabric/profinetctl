@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -40,6 +42,9 @@ type allowFlags struct {
 	dcpBlocks    []string
 	nothing      bool
 	file         string
+	// fileGiven is set when --allow-list-file is on the command line, with
+	// an empty value too.
+	fileGiven bool
 }
 
 // The names of the allow-list flags.
@@ -156,17 +161,20 @@ func parseBlock(s string) (dcp.BlockID, error) {
 	return 0, fmt.Errorf("DCP block %q: a name such as Device/NameOfStation, IP/Parameter, Control/Signal, or OPTION/SUBOPTION", s)
 }
 
-// splitValues splits the values of a repeatable flag at commas.
-func splitValues(vs []string) []string {
+// splitValues splits the values of the repeatable flag name at commas. An
+// empty value (a shell variable that is not set) is refused: left out, it
+// would lift the restriction the flag asks for.
+func splitValues(name string, vs []string) ([]string, error) {
 	var out []string
 	for _, v := range vs {
 		for p := range strings.SplitSeq(v, ",") {
-			if p = strings.TrimSpace(p); p != "" {
-				out = append(out, p)
+			if p = strings.TrimSpace(p); p == "" {
+				return nil, errs.InvalidInput(errs.CodeInvalidInput, fmt.Sprintf("--%s: empty value in %q", name, v), nil)
 			}
+			out = append(out, p)
 		}
 	}
-	return out
+	return out, nil
 }
 
 // allowFile is the JSON form of an allow-list (--allow-list-file): the
@@ -242,6 +250,8 @@ func (f *allowFlags) listFlags() []string {
 func (f *allowFlags) build() (*controller.Allowlist, error) {
 	lists := f.listFlags()
 	switch {
+	case f.fileGiven && f.file == "":
+		return nil, errs.InvalidInput(errs.CodeInvalidInput, "--"+flagAllowListFile+": empty file name", nil)
 	case f.nothing && (f.file != "" || len(lists) > 0):
 		return nil, errs.New(errs.KindUsage, errs.CodeInvalidFlagCombination,
 			fmt.Sprintf("--%s cannot be combined with another allow-list flag", flagAllowNothing), nil)
@@ -256,7 +266,11 @@ func (f *allowFlags) build() (*controller.Allowlist, error) {
 		return nil, nil
 	}
 	l := &controller.Allowlist{}
-	for _, s := range splitValues(f.operations) {
+	ops, err := splitValues(flagAllowOperation, f.operations)
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range ops {
 		o, err := parseOperation(s)
 		if err != nil {
 			return nil, errs.InvalidInput(errs.CodeInvalidInput, "--"+flagAllowOperation+": "+err.Error(), err)
@@ -268,7 +282,11 @@ func (f *allowFlags) build() (*controller.Allowlist, error) {
 		vs   []string
 		dst  *[]controller.IndexRange
 	}{{flagAllowReadIndex, f.readIndexes, &l.ReadIndexes}, {flagAllowWriteIndex, f.writeIndexes, &l.WriteIndexes}} {
-		for _, s := range splitValues(x.vs) {
+		vs, err := splitValues(x.name, x.vs)
+		if err != nil {
+			return nil, err
+		}
+		for _, s := range vs {
 			r, err := parseIndexRange(s)
 			if err != nil {
 				return nil, errs.InvalidInput(errs.CodeInvalidInput, "--"+x.name+": "+err.Error(), err)
@@ -276,7 +294,11 @@ func (f *allowFlags) build() (*controller.Allowlist, error) {
 			*x.dst = append(*x.dst, r)
 		}
 	}
-	for _, s := range splitValues(f.dcpBlocks) {
+	blocks, err := splitValues(flagAllowDCPBlock, f.dcpBlocks)
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range blocks {
 		b, err := parseBlock(s)
 		if err != nil {
 			return nil, errs.InvalidInput(errs.CodeInvalidInput, "--"+flagAllowDCPBlock+": "+err.Error(), err)
@@ -332,6 +354,18 @@ func readAllowFile(path string) (*controller.Allowlist, error) {
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return nil, bad(errors.New("data after the allow-list"))
+	}
+	// A field that is there and names nothing restricts nothing, as if it
+	// were left out: refused, since the file seems to restrict.
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(b, &fields); err != nil {
+		return nil, bad(err)
+	}
+	for _, name := range slices.Sorted(maps.Keys(fields)) {
+		var values []json.RawMessage
+		if err := json.Unmarshal(fields[name], &values); err == nil && len(values) == 0 && !strings.EqualFold(name, "operations") {
+			return nil, bad(fmt.Errorf("%s is empty: leave it out to restrict nothing", name))
+		}
 	}
 	l := &controller.Allowlist{}
 	for _, s := range f.Operations {

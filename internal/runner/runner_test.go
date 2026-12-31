@@ -112,3 +112,15 @@ func TestFormatArg(t *testing.T) {
 		}
 	}
 }
+
+// TestRenderFatalJSONEscapes: a message with text of a device puts no
+// control character on the terminal in JSON either.
+func TestRenderFatalJSONEscapes(t *testing.T) {
+	t.Parallel()
+	var out, errw bytes.Buffer
+	inv := &Invocation{HasOutputFormat: true, OutputFormat: format.FormatJSON}
+	RenderFatal(inv, errors.New("station a\u009b2J\x7f"), &out, &errw, false)
+	if s := out.String(); strings.ContainsAny(s, "\u009b\x7f") || !strings.Contains(s, `\u009b2J\u007f`) {
+		t.Errorf("%q", s)
+	}
+}

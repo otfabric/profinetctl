@@ -38,7 +38,7 @@ func (s *StreamWriter) Write(v any) error {
 		if err != nil {
 			return err
 		}
-		_, err = s.w.Write(append(line, '\n'))
+		_, err = s.w.Write(append(SafeJSON(line), '\n'))
 		return err
 	case FormatText:
 		tm, ok := v.(TextMarshaler)
