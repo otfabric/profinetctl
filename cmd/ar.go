@@ -434,7 +434,7 @@ func plug(m *model.Device, plugs []string, rules *slotRules, omitted []omittedMo
 		if !ok || err != nil || slot == 0 {
 			return errs.InvalidInput(errs.CodeInvalidInput, fmt.Sprintf("--plug %q: want SLOT=IDENT with a slot from 1", pl), err)
 		}
-		ident, err := strconv.ParseUint(identS, 0, 32)
+		ident, err := parseNumber(identS, 32)
 		if err != nil {
 			return errs.InvalidInput(errs.CodeInvalidInput, fmt.Sprintf("--plug %q: %v", pl, err), err)
 		}

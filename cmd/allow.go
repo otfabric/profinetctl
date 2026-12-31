@@ -93,9 +93,19 @@ func parseOperation(s string) (controller.Operation, error) {
 	return 0, fmt.Errorf("unknown operation %q (one of %s)", s, strings.Join(operationNames(), ", "))
 }
 
+// parseNumber parses a number of the command line: decimal, or hex with 0x.
+// A leading zero does not make it octal.
+func parseNumber(s string, bits int) (uint64, error) {
+	s = strings.TrimSpace(s)
+	if h, ok := strings.CutPrefix(strings.ToLower(s), "0x"); ok {
+		return strconv.ParseUint(h, 16, bits)
+	}
+	return strconv.ParseUint(s, 10, bits)
+}
+
 // parseIndex parses a record index: decimal or 0x hex, 0 to 0xFFFF.
 func parseIndex(s string) (pnio.Index, error) {
-	v, err := strconv.ParseUint(strings.TrimSpace(s), 0, 16)
+	v, err := parseNumber(s, 16)
 	if err != nil {
 		return 0, fmt.Errorf("record index %q: a number from 0 to 0xFFFF", s)
 	}
@@ -150,10 +160,10 @@ func parseBlock(s string) (dcp.BlockID, error) {
 	if ok {
 		o, known := optionNames[strings.ToLower(opt)]
 		if !known {
-			n, err := strconv.ParseUint(opt, 0, 8)
+			n, err := parseNumber(opt, 8)
 			o, known = dcp.Option(n), err == nil
 		}
-		n, err := strconv.ParseUint(sub, 0, 8)
+		n, err := parseNumber(sub, 8)
 		if known && err == nil {
 			return dcp.NewBlockID(o, uint8(n)), nil
 		}
@@ -337,6 +347,39 @@ func narrowsAllowed(l *controller.Allowlist) error {
 	return nil
 }
 
+// repeatedKey returns an error when an object of the JSON document names a
+// field twice, in any case: the decoder would merge the two or take the
+// last one, and the list would not be the one a reader sees.
+func repeatedKey(dec *json.Decoder) error {
+	tok, err := dec.Token()
+	if err != nil {
+		return err
+	}
+	d, ok := tok.(json.Delim)
+	if !ok {
+		return nil
+	}
+	seen := map[string]bool{}
+	for dec.More() {
+		if d == '{' {
+			k, err := dec.Token()
+			if err != nil {
+				return err
+			}
+			name := strings.ToLower(fmt.Sprint(k))
+			if seen[name] {
+				return fmt.Errorf("field %q given twice", k)
+			}
+			seen[name] = true
+		}
+		if err := repeatedKey(dec); err != nil {
+			return err
+		}
+	}
+	_, err = dec.Token()
+	return err
+}
+
 // readAllowFile reads the allow-list of --allow-list-file.
 func readAllowFile(path string) (*controller.Allowlist, error) {
 	b, err := readInputFile(path)
@@ -354,6 +397,9 @@ func readAllowFile(path string) (*controller.Allowlist, error) {
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return nil, bad(errors.New("data after the allow-list"))
+	}
+	if err := repeatedKey(json.NewDecoder(bytes.NewReader(b))); err != nil {
+		return nil, bad(err)
 	}
 	// A field that is there and names nothing restricts nothing, as if it
 	// were left out: refused, since the file seems to restrict.

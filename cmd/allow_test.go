@@ -199,6 +199,9 @@ func TestReadAllowFile(t *testing.T) {
 		`{"operations": ["read"], "read_indexes": []}`,
 		`{"operations": ["read"], "Read_Indexes": null}`,
 		`{"operations": ["write"], "write_indexes": [ ]}`,
+		`{"operations": ["write"], "write_indexes": [{"first": 16, "last": 65535}], "write_indexes": [{"first": 16}]}`,
+		`{"operations": ["write"], "write_indexes": [{"first": 16, "last": 17, "Last": 65535}]}`,
+		`{"operations": ["read"], "Operations": ["write"]}`,
 		`{"operations": ["read"], "dcp_blocks": ["IP/Parameter"]}`,
 	} {
 		if _, err := (&allowFlags{file: file(s)}).build(); err == nil || kindCode(t, err) != "invalid_input/invalid_input" {
