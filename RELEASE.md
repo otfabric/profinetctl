@@ -23,6 +23,33 @@ ending with a `---` line and no `---` line inside a section
 
 ---
 
+## v0.24.10
+
+**Date:** 2026-12-31
+**Previous release:** v0.24.9
+
+Built on go-profinet v0.35.0 (was v0.34.2). No change to the commands,
+flags, exit codes or JSON output of profinetctl.
+
+### Changes
+
+- go-profinet v0.35.0: an input frame still being handled when the AR
+  ended can no longer make the inputs' IOPS good again.
+
+### Tests
+
+- The tests that open an AR run on a fake clock (since #73), so a stalled
+  test process no longer loses the AR.
+
+### Notes
+
+- go-profinet v0.35.0 also adds API that profinetctl does not use: the
+  application's RUN or STOP (`SetRun`), the controller's status at the
+  device (`OutputStatus`), and callbacks for changed cyclic data
+  (`OnInput`, `OnOutput`).
+
+---
+
 ## v0.24.9
 
 **Date:** 2026-12-14
