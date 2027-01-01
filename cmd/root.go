@@ -83,6 +83,7 @@ Raw Ethernet access needs privileges: root or CAP_NET_RAW on Linux, access to
 			if a.timeout <= 0 {
 				return errs.InvalidInput(errs.CodeInvalidInput, "--timeout must be positive", nil)
 			}
+			a.allow.fileGiven = c.Flags().Changed(flagAllowListFile)
 			l, err := a.allow.build()
 			if err != nil {
 				return err

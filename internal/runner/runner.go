@@ -150,7 +150,7 @@ func RenderFatal(inv *Invocation, err error, stdout, stderr io.Writer, debug boo
 		enc := json.NewEncoder(&buf)
 		enc.SetIndent("", "  ")
 		_ = enc.Encode(ErrorEnvelope{Error: Info(err)})
-		if _, werr := stdout.Write(buf.Bytes()); werr != nil {
+		if _, werr := stdout.Write(format.SafeJSON(buf.Bytes())); werr != nil {
 			_, _ = fmt.Fprintf(stderr, "error: write stdout: %v\n", werr)
 			return errs.ExitInternal
 		}

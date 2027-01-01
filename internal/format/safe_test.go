@@ -4,6 +4,7 @@ package format
 
 import (
 	"bytes"
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -77,4 +78,38 @@ func TestOutputEscapesDeviceStrings(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("stream text", b.String(), 2)
+}
+
+type record struct {
+	Name string `json:"name"`
+}
+
+func (r record) MarshalTextOutput() (string, error) { return r.Name, nil }
+
+// TestJSONEscapesDELAndC1: JSON output holds no control character of a
+// device string, and decodes to the string the device sent.
+func TestJSONEscapesDELAndC1(t *testing.T) {
+	t.Parallel()
+	want := record{"a\x7f\u0080\u009b2J\u009f\u00a0é日\x1b"}
+	out := map[string]func(*bytes.Buffer) error{
+		"document": func(b *bytes.Buffer) error { return Write(b, FormatJSON, want) },
+		"stream":   func(b *bytes.Buffer) error { return NewStreamWriter(b, FormatJSON).Write(want) },
+	}
+	for name, write := range out {
+		var b bytes.Buffer
+		if err := write(&b); err != nil {
+			t.Fatal(err)
+		}
+		if strings.ContainsFunc(b.String(), func(r rune) bool { return isControl(r) && r != '\n' }) {
+			t.Errorf("%s: control character in %q", name, b.String())
+		}
+		var got record
+		if err := json.Unmarshal(b.Bytes(), &got); err != nil || got != want {
+			t.Errorf("%s: %q, %v", name, got.Name, err)
+		}
+	}
+	// The end of the input in the middle of a character.
+	if got := SafeJSON([]byte{0x7F, 0xC2}); string(got) != "\\u007f\xc2" {
+		t.Errorf("%q", got)
+	}
 }

@@ -59,7 +59,7 @@ GSDML files are parsed with a size limit (64 MiB) and without external entities 
 
 ### Device data on the terminal
 
-Station names, LLDP strings, I&M text and other values come from the devices. Text and table output escape control characters and invalid UTF-8 in them (`\u001b`, `\xff`), so a device cannot send escape sequences to your terminal; table cells also escape newlines and tabs. Text output keeps a newline inside a value. JSON output is escaped by the JSON encoder.
+Station names, LLDP strings, I&M text and other values come from the devices. Text and table output escape control characters and invalid UTF-8 in them (`\u001b`, `\xff`), so a device cannot send escape sequences to your terminal; table cells also escape newlines and tabs. Text output keeps a newline inside a value. JSON output escapes them as `\u001b`, DEL and C1 controls included, and replaces invalid UTF-8.
 
 ### Output files
 

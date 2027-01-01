@@ -23,6 +23,35 @@ ending with a `---` line and no `---` line inside a section
 
 ---
 
+## v0.25.0
+
+**Date:** 2027-01-01
+**Previous release:** v0.24.10
+
+Built on go-profinet v0.35.1 (was v0.35.0).
+
+### Breaking
+
+- An empty value of an `--allow-*` flag (`--allow-dcp-block ""`,
+  `--allow-operation "read,"`), and in an `--allow-list-file` an empty list
+  or a field given twice, are refused with exit code 3. Before, they counted
+  as not given. A script that passes a shell variable that may be empty
+  leaves the flag out in that case.
+- A number (record indexes, slots, subslots, ident numbers, in flags and in
+  the file) is decimal, or hexadecimal with `0x`: `010` is 10. Before, a
+  leading zero made it octal.
+
+### Changes
+
+- JSON output escapes DEL and the C1 control characters (`U+007F` to
+  `U+009F`) of a device's text, as it did the others. The decoded strings
+  are the same.
+- go-profinet v0.35.1: limits on the work and memory for a GSDML file, a
+  request that found no room at a raw socket is sent again, and corrections
+  for devices with several controllers and for a Connect right after a Release. Its notes have the list.
+
+---
+
 ## v0.24.10
 
 **Date:** 2026-12-31

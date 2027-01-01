@@ -367,7 +367,7 @@ func (r *recordAddr) record() (controller.Record, error) {
 
 // parseUint16 parses a decimal or 0x-prefixed number.
 func parseUint16(s string) (uint16, error) {
-	v, err := strconv.ParseUint(strings.TrimSpace(s), 0, 16)
+	v, err := parseNumber(s, 16)
 	return uint16(v), err
 }
 

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -39,7 +38,7 @@ func parsePlug(pl string) (parsedPlug, error) {
 	if !ok || err != nil || slot == 0 {
 		return parsedPlug{}, errs.InvalidInput(errs.CodeInvalidInput, fmt.Sprintf("--plug %q: want SLOT=IDENT with a slot from 1", pl), err)
 	}
-	ident, err := strconv.ParseUint(identS, 0, 32)
+	ident, err := parseNumber(identS, 32)
 	if err != nil {
 		return parsedPlug{}, errs.InvalidInput(errs.CodeInvalidInput, fmt.Sprintf("--plug %q: %v", pl, err), err)
 	}

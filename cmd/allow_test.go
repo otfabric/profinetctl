@@ -84,8 +84,14 @@ func TestParseBlock(t *testing.T) {
 
 func TestSplitValues(t *testing.T) {
 	t.Parallel()
-	if got := splitValues([]string{"read, write", "", " ,connect"}); !slices.Equal(got, []string{"read", "write", "connect"}) {
-		t.Fatalf("%q", got)
+	if got, err := splitValues("x", []string{"read, write", " connect"}); err != nil || !slices.Equal(got, []string{"read", "write", "connect"}) {
+		t.Fatalf("%q %v", got, err)
+	}
+	// An empty value would lift the restriction the flag asks for.
+	for _, v := range []string{"", " ", "read,", ",read", "read,,write"} {
+		if got, err := splitValues("x", []string{"read", v}); err == nil || kindCode(t, err) != "invalid_input/invalid_input" {
+			t.Fatalf("%q: %q %v", v, got, err)
+		}
 	}
 }
 
@@ -132,6 +138,11 @@ func TestAllowFlagsBuild(t *testing.T) {
 		{allowFlags{operations: []string{"read"}, writeIndexes: []string{"1"}}, "usage/invalid_flag_combination"},
 		{allowFlags{operations: []string{"write"}, dcpBlocks: []string{"IP/Parameter"}}, "usage/invalid_flag_combination"},
 		{allowFlags{operations: []string{"nope"}}, "invalid_input/invalid_input"},
+		{allowFlags{operations: []string{""}}, "invalid_input/invalid_input"},
+		{allowFlags{operations: []string{"read"}, readIndexes: []string{""}}, "invalid_input/invalid_input"},
+		{allowFlags{operations: []string{"write"}, writeIndexes: []string{""}}, "invalid_input/invalid_input"},
+		{allowFlags{operations: []string{"dcp-set"}, dcpBlocks: []string{""}}, "invalid_input/invalid_input"},
+		{allowFlags{fileGiven: true}, "invalid_input/invalid_input"},
 		{allowFlags{operations: []string{"read"}, readIndexes: []string{"2-1"}}, "invalid_input/invalid_input"},
 		{allowFlags{operations: []string{"write"}, writeIndexes: []string{"x"}}, "invalid_input/invalid_input"},
 		{allowFlags{operations: []string{"dcp-set"}, dcpBlocks: []string{"x"}}, "invalid_input/invalid_input"},
@@ -184,6 +195,13 @@ func TestReadAllowFile(t *testing.T) {
 		`{"operations": ["write"], "write_indexes": [{"first": 2, "last": 1}]}`,
 		`{"operations": ["write"], "read_indexes": [{"first": 1}]}`,
 		`{"operations": ["dcp-set"], "dcp_blocks": ["nope"]}`,
+		`{"operations": ["dcp-set"], "dcp_blocks": []}`,
+		`{"operations": ["read"], "read_indexes": []}`,
+		`{"operations": ["read"], "Read_Indexes": null}`,
+		`{"operations": ["write"], "write_indexes": [ ]}`,
+		`{"operations": ["write"], "write_indexes": [{"first": 16, "last": 65535}], "write_indexes": [{"first": 16}]}`,
+		`{"operations": ["write"], "write_indexes": [{"first": 16, "last": 17, "Last": 65535}]}`,
+		`{"operations": ["read"], "Operations": ["write"]}`,
 		`{"operations": ["read"], "dcp_blocks": ["IP/Parameter"]}`,
 	} {
 		if _, err := (&allowFlags{file: file(s)}).build(); err == nil || kindCode(t, err) != "invalid_input/invalid_input" {
@@ -192,6 +210,21 @@ func TestReadAllowFile(t *testing.T) {
 	}
 	if _, err := (&allowFlags{file: file(`{"operations": []}`)}).build(); !strings.Contains(err.Error(), "--allow-nothing") {
 		t.Fatalf("empty list: %v", err)
+	}
+}
+
+// A document that ends or breaks anywhere is an error.
+func TestRepeatedKeyMalformed(t *testing.T) {
+	t.Parallel()
+	for _, s := range []string{``, `{`, `{1: 2}`, `{"a"`, `{"a": `, `{"a": [`, `{"a": [1`, `{"a": {"b": }}`, `{"a": 1]`} {
+		if err := repeatedKey(json.NewDecoder(strings.NewReader(s))); err == nil {
+			t.Errorf("%q: no error", s)
+		}
+	}
+	for _, s := range []string{`null`, `1`, `[]`, `{"a": {"b": 1}, "c": [{"b": 1}, {"b": 2}]}`} {
+		if err := repeatedKey(json.NewDecoder(strings.NewReader(s))); err != nil {
+			t.Errorf("%q: %v", s, err)
+		}
 	}
 }
 
@@ -477,6 +510,8 @@ func TestAllowFlagValidationBeforeSending(t *testing.T) {
 	n.fails(2, "invalid_flag_combination", append(sig, "--allow-read-index", "1")...)
 	n.fails(2, "invalid_flag_combination", append(sig, "--allow-nothing", "--allow-operation", "read")...)
 	n.fails(3, "input_file_open_failed", append(sig, "--allow-list-file", t.TempDir()+"/none.json")...)
+	n.fails(3, "invalid_input", append(sig, "--allow-list-file", "")...)
+	n.fails(3, "invalid_input", append(sig, "--allow-operation", "dcp-set", "--allow-dcp-block", "")...)
 	n.fails(3, "invalid_input", append(sig, "--allow-list-file", writeFile(t, "e.json", []byte(`{}`)))...)
 	n.fails(3, "interface_open_failed", append(sig, "--allow-nothing")...)
 }

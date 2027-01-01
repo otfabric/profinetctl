@@ -9,6 +9,7 @@ These conventions are a **stable contract** for scripting. Field names are snake
 | Device | `mac` (`"00:0e:cf:12:34:56"`), `name_of_station` (or `station` in results about one device), `type_of_station`, `vendor_id`, `device_id` (numbers), `ip`, `mask`, `gateway` (dotted quads, `"0.0.0.0"` when unset) |
 | Addresses of a submodule | `api`, `slot`, `subslot`, `index` (numbers) |
 | Octets | lowercase hex without separators (`data`, `default`, `signature`, `vendor_data`) |
+| Text of a device | control characters are escaped, DEL and C1 (`U+007F` to `U+009F`) too; the decoded string is the one the device sent, with invalid UTF-8 replaced by `U+FFFD` |
 | Repeated rows | `devices`, `interfaces`, `entries`, `modules`, `submodules`, `neighbors`, `ports`, `links`, `inputs`, `outputs`: **arrays**, empty rather than null. Optional lists (`duplicate_names`, `options`, `module_diff`, `differences`, `blocks`, the `records` of a GSDML submodule) and optional values are **omitted** when empty |
 | Times in streams | `time`: local time of day with milliseconds (`"14:03:12.120"`) |
 | A failure inside a result | `error` (a string) on the entry that failed; `errors` (strings) on results with several parts; `failed` of `im write`: the record and its error (`kind`, `code`, `message`) |
