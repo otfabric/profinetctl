@@ -23,6 +23,23 @@ ending with a `---` line and no `---` line inside a section
 
 ---
 
+## v0.25.1
+
+**Date:** 2027-01-01
+**Previous release:** v0.25.0
+
+Built on go-profinet v0.35.2 (was v0.35.1). No change to the commands,
+flags, exit codes or JSON output of profinetctl.
+
+### Changes
+
+- go-profinet v0.35.2: one source address gets at most 8 of the 32 RPC
+  answers that are sent at a time, so a peer that cannot be reached leaves
+  room for the others, and corrections in the device for writes after another
+  controller took a submodule. Its notes have the list.
+
+---
+
 ## v0.25.0
 
 **Date:** 2027-01-01
