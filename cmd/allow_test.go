@@ -213,6 +213,21 @@ func TestReadAllowFile(t *testing.T) {
 	}
 }
 
+// A document that ends or breaks anywhere is an error.
+func TestRepeatedKeyMalformed(t *testing.T) {
+	t.Parallel()
+	for _, s := range []string{``, `{`, `{1: 2}`, `{"a"`, `{"a": `, `{"a": [`, `{"a": [1`, `{"a": {"b": }}`, `{"a": 1]`} {
+		if err := repeatedKey(json.NewDecoder(strings.NewReader(s))); err == nil {
+			t.Errorf("%q: no error", s)
+		}
+	}
+	for _, s := range []string{`null`, `1`, `[]`, `{"a": {"b": 1}, "c": [{"b": 1}, {"b": 2}]}`} {
+		if err := repeatedKey(json.NewDecoder(strings.NewReader(s))); err != nil {
+			t.Errorf("%q: %v", s, err)
+		}
+	}
+}
+
 func TestPolicyDCPList(t *testing.T) {
 	t.Parallel()
 	var p policy

@@ -398,13 +398,14 @@ func readAllowFile(path string) (*controller.Allowlist, error) {
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return nil, bad(errors.New("data after the allow-list"))
 	}
-	if err := repeatedKey(json.NewDecoder(bytes.NewReader(b))); err != nil {
-		return nil, bad(err)
-	}
 	// A field that is there and names nothing restricts nothing, as if it
 	// were left out: refused, since the file seems to restrict.
 	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(b, &fields); err != nil {
+	err = repeatedKey(json.NewDecoder(bytes.NewReader(b)))
+	if err == nil {
+		err = json.Unmarshal(b, &fields)
+	}
+	if err != nil {
 		return nil, bad(err)
 	}
 	for _, name := range slices.Sorted(maps.Keys(fields)) {
